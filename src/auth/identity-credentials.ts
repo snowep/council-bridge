@@ -124,9 +124,10 @@ export function validateIdentityCredential(
     return { valid: false, error: { code: 'TOKEN_INVALID', message: 'Invalid or expired token' } };
   }
 
-  // 7. Check credential status
-  if (credential.status === 'revoked') {
-    return { valid: false, error: { code: 'TOKEN_REVOKED', message: 'Credential has been revoked' } };
+  // 7. Check credential status - must be 'active'
+  if (credential.status !== 'active') {
+    const reason = credential.status === 'revoked' ? 'revoked' : credential.status === 'expired' ? 'expired' : credential.status;
+    return { valid: false, error: { code: 'TOKEN_REVOKED', message: `Credential is not active (status: ${reason})` } };
   }
 
   // 8. Check expiry

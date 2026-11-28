@@ -156,8 +156,8 @@ export default function ExecutionsPage() {
 
   const fetchApprovalRequests = async () => {
     try {
-      const res = await apiClient.get<{ data: ApprovalRequest[]; limit: number; offset: number }>('/api/approvals');
-      setApprovalRequests(res.data || []);
+      const res = await apiClient.get<{ approvals: ApprovalRequest[]; limit: number; offset: number }>('/api/approvals');
+      setApprovalRequests(res.approvals || []);
     } catch (err) {
       console.error('Failed to fetch approval requests:', err);
     }
@@ -192,7 +192,7 @@ export default function ExecutionsPage() {
     if (!newExecution.task_id || !newExecution.action_description.trim()) return;
     try {
       setCreating(true);
-      await apiClient.post('/api/executions', newExecution);
+      await apiClient.post('/api/executions/request', newExecution);
       setShowCreateDialog(false);
       setNewExecution({ task_id: '', autonomy_level: 1, action_description: '', action_payload: {} });
       fetchExecutions();
@@ -207,7 +207,7 @@ export default function ExecutionsPage() {
 
   const handleExecute = async (executionId: string) => {
     try {
-      await apiClient.post(`/api/executions/${executionId}/execute`);
+      await apiClient.post(`/api/executions/${executionId}/execute`, {});
       fetchExecutions();
       if (selectedExecution?.execution_id === executionId) fetchExecutionDetail(executionId);
       showSnackbar('Execution started');
@@ -219,7 +219,7 @@ export default function ExecutionsPage() {
 
   const handleCancel = async (executionId: string) => {
     try {
-      await apiClient.post(`/api/executions/${executionId}/cancel`);
+      await apiClient.post(`/api/executions/${executionId}/cancel`, {});
       fetchExecutions();
       if (selectedExecution?.execution_id === executionId) fetchExecutionDetail(executionId);
       showSnackbar('Execution cancelled');

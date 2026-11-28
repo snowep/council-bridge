@@ -15,7 +15,7 @@ import { MigrationLedger } from '../../src/migration-runner/ledger.js';
 import { BackupManager } from '../../src/migration-runner/backup.js';
 import { Validator } from '../../src/migration-runner/validator.js';
 import { MigrationExecutor, ConsoleLogger } from '../../src/migration-runner/executor.js';
-import { RollbackEngine } from '../../src/migration-runner/executor.js';
+import { createRollbackEngine } from '../../src/migration-runner/rollback.js';
 
 interface TestDB {
   db: Database.Database;
@@ -212,7 +212,7 @@ function setupMigrationRunner(db: Database.Database) {
   const validator = new Validator(db);
   const logger = new ConsoleLogger();
   const executor = new MigrationExecutor(db, registry, ledger, backupManager, validator, logger);
-  const rollbackEngine = new RollbackEngine(db, backupManager, ledger, logger);
+  const rollbackEngine = createRollbackEngine(db, { ledger, backupDir: 'data/backups' });
   return { registry, ledger, backupManager, validator, executor, rollbackEngine, logger };
 }
 

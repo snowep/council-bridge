@@ -6,7 +6,8 @@ import { MigrationRegistry } from './registry.js';
 import { MigrationLedger, computeChecksum } from './ledger.js';
 import { BackupManager } from './backup.js';
 import { Validator } from './validator.js';
-import { MigrationExecutor, RollbackEngine, ConsoleLogger } from './executor.js';
+import { MigrationExecutor, ConsoleLogger } from './executor.js';
+import { createRollbackEngine, RollbackEngine } from './rollback.js';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -80,7 +81,7 @@ function initialize() {
   validator = new Validator(db);
   logger = new ConsoleLogger();
   executor = new MigrationExecutor(db, registry, ledger, backupManager, validator, logger);
-  rollbackEngine = new RollbackEngine(db, backupManager, ledger, logger);
+  rollbackEngine = createRollbackEngine(db, { backupDir: BACKUP_DIR });
 }
 
 program
@@ -284,7 +285,7 @@ program
   .command('restore <backupFile>')
   .description('Restore from backup')
   .option('--confirm-production', 'Confirm execution on production database')
-  .action(async (backupFile, options) => {
+  .action(async (backupFile, _options) => {
     validateProductionSafety('migration-runner restore');
     initialize();
 

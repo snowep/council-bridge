@@ -118,9 +118,10 @@ export function validateRuntimeCredential(
     return { valid: false, error: { code: 'TOKEN_INVALID', message: 'Invalid or expired token' } };
   }
 
-  // 8. Check credential status
-  if (credential.status === 'revoked') {
-    return { valid: false, error: { code: 'TOKEN_REVOKED', message: 'Credential has been revoked' } };
+  // 8. Check credential status - must be 'active'
+  if (credential.status !== 'active') {
+    const reason = credential.status === 'revoked' ? 'revoked' : credential.status === 'expired' ? 'expired' : credential.status;
+    return { valid: false, error: { code: 'TOKEN_REVOKED', message: `Credential is not active (status: ${reason})` } };
   }
 
   // 9. Check expiry
@@ -433,8 +434,9 @@ export function validateRuntimeCredentialById(
   if (!credential) {
     return { valid: false, credential_id: credentialId, error: 'Credential not found' };
   }
-  if (credential.status === 'revoked') {
-    return { valid: false, credential_id: credentialId, error: 'Credential has been revoked' };
+  if (credential.status !== 'active') {
+    const reason = credential.status === 'revoked' ? 'revoked' : credential.status === 'expired' ? 'expired' : credential.status;
+    return { valid: false, credential_id: credentialId, error: `Credential is not active (status: ${reason})` };
   }
   if (credential.expires_at <= now) {
     return { valid: false, credential_id: credentialId, error: 'Credential has expired' };

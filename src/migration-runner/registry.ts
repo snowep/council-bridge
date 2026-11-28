@@ -85,8 +85,8 @@ export class MigrationRegistry {
     for (const migration of this.migrations) {
       for (const dep of migration.dependencies) {
         if (!migrationIds.has(dep)) {
-          // Range dependencies (like 001-013) may include migrations that don't exist yet
-          // Only warn for explicitly declared single dependencies
+          // Fail-closed: missing dependency is an error
+          throw new Error(`Missing dependency detected in migration ${migration.id}: dependency ${dep} not found in registry`);
         }
       }
     }
@@ -145,6 +145,30 @@ export class MigrationRegistry {
     let type: MigrationType = 'alter_additive';
     if (content.includes('Table rebuild') || content.includes('DROP TABLE') || content.includes('RENAME TO')) {
       type = 'table_rebuild';
+    }
+
+    // Parse target tables from comments
+    const targetTables: string[] = [];
+    const targetTablesMatch = content.match(/-- Target Tables:?\s*([^\n]+)/i);
+    if (targetTablesMatch) {
+      targetTables.push(...targetTablesMatch[1].split(',').map(t => t.trim()).filter(t => t));
+    }
+
+    // For table_rebuild type, extract target tables from CREATE TABLE and ALTER TABLE statements
+    if (type === 'table_rebuild') {
+      // Match CREATE TABLE tablename and ALTER TABLE tablename
+      const createMatches = content.matchAll(/CREATE\s+TABLE\s+(\w+)/gi);
+      for (const match of createMatches) {
+        if (!targetTables.includes(match[1])) {
+          targetTables.push(match[1]);
+        }
+      }
+      const alterMatches = content.matchAll(/ALTER\s+TABLE\s+(\w+)/gi);
+      for (const match of alterMatches) {
+        if (!targetTables.includes(match[1])) {
+          targetTables.push(match[1]);
+        }
+      }
     }
 
     // Parse dependencies from comments
@@ -221,7 +245,7 @@ export class MigrationRegistry {
       throw new Error(`Self-dependency detected in ${filename}`);
     }
 
-    return { type, dependencies: uniqueDeps, targetTables: [], description: filename.replace('.sql', '') };
+    return { type, dependencies: uniqueDeps, targetTables, description: filename.replace('.sql', '') };
   }
 
   getAll(): Migration[] {
@@ -266,7 +290,7 @@ export class MigrationRegistry {
     }
 
     const queue = Array.from(inDegree.entries())
-      .filter(([_, degree]) => degree === 0)
+      .filter(([, degree]) => degree === 0)
       .map(([id]) => id);
 
     while (queue.length > 0) {

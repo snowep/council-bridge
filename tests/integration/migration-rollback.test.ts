@@ -188,7 +188,7 @@ describe('Migration Rollback Integration Tests', () => {
       const ledgerDb = new Database(dbPath);
       const ledger = new MigrationLedger(ledgerDb);
       ledger.initialize();
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '');
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '', 'system');
 
       const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
       const result = await engine.rollback('001');
@@ -206,7 +206,7 @@ describe('Migration Rollback Integration Tests', () => {
       const ledgerDb = new Database(dbPath);
       const ledger = new MigrationLedger(ledgerDb);
       ledger.initialize();
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '/nonexistent/backup.db');
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '/nonexistent/backup.db', 'system');
 
       const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
       const result = await engine.rollback('001');
@@ -235,27 +235,25 @@ describe('Migration Rollback Integration Tests', () => {
       const backupManager = new BackupManager(backupDir);
       const backupResult = await backupManager.createBackup(sourcePath, { method: 'binary', verify: true }, 'test');
 
-      // Create target DB
+      // Create target DB (will be restored from backup)
       const targetDB = createTestDB(targetPath);
       createPhase4Schema(targetDB.db);
       targetDB.db.pragma('wal_checkpoint = TRUNCATE');
       targetDB.close();
 
-      // Setup ledger in source DB with backup path
-      const ledgerDb = new Database(sourcePath);
+      // Setup ledger in target DB with backup path (ledger tracks rollback state)
+      const ledgerDb = new Database(targetPath);
       const ledger = new MigrationLedger(ledgerDb);
       ledger.initialize();
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, backupResult.backupPath);
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, backupResult.backupPath, 'system');
 
-      // Create engine connected to target DB but using source DB's ledger for rollback decision
-      const targetDbHandle = new Database(targetPath);
-      const engine = new RollbackEngine(targetDbHandle, ledger, backupManager, new (await import('../../src/migration-runner/registry.js')).MigrationRegistry());
+      // Create engine for target DB path
+      const engine = createRollbackEngine(ledgerDb, { backupDir, ledger, targetDbPath: targetPath });
 
-      const result = await engine.rollback('001');
+      const result = await engine.rollback('001', { method: 'backup' });
       assert.strictEqual(result.success, true, `Rollback should succeed: ${result.error}`);
 
       ledgerDb.close();
-      targetDbHandle.close();
     });
 
     it('dry run rollback reports success without actual rollback', async () => {
@@ -293,7 +291,7 @@ describe('Migration Rollback Integration Tests', () => {
       const ledgerDb = new Database(dbPath);
       const ledger = new MigrationLedger(ledgerDb);
       ledger.initialize();
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '');
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '', 'system');
 
       const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
       const result = await engine.rollback('001', { force: true, method: 'backup' });
@@ -381,7 +379,7 @@ describe('Migration Rollback Integration Tests', () => {
       ledger.initialize();
 
       // Record with non-existent backup
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '/nonexistent/backup.db');
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '/nonexistent/backup.db', 'system');
 
       const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
       const result = await engine.rollback('001');
@@ -416,7 +414,7 @@ describe('Migration Rollback Integration Tests', () => {
       const ledgerDb = new Database(targetPath);
       const ledger = new MigrationLedger(ledgerDb);
       ledger.initialize();
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '/nonexistent/backup.db');
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '/nonexistent/backup.db', 'system');
 
       const backupManager = new BackupManager(backupDir);
       const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
@@ -523,7 +521,7 @@ describe('Migration Rollback Integration Tests', () => {
       const ledgerDb = new Database(dbPath);
       const ledger = new MigrationLedger(ledgerDb);
       ledger.initialize();
-      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '');
+      ledger.recordSuccess('001', 'test.sql', 'checksum', 100, '', 'system');
 
       const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
       const result = engine.verifyRollbackTarget('001');
@@ -633,6 +631,99 @@ describe('Migration Rollback Integration Tests', () => {
       assert.strictEqual(integrityCheck.integrity_check, 'ok', 'Integrity check passes');
 
       restoredDB.close();
+    });
+  });
+
+  // ============================================================================
+  // Migration 022 Specific Rollback Tests
+  // Tests for credential_id and generation columns in runtime_sessions
+  // ============================================================================
+  describe('Migration 022 - Rollback Tests', () => {
+    // Pre-migration schema (without credential_id and generation columns)
+    // These are the tables as they existed before migration 022
+    function createPreM022Schema(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS runtime_sessions (
+          runtime TEXT PRIMARY KEY,
+          session_id TEXT UNIQUE NOT NULL,
+          connection_status TEXT NOT NULL DEFAULT 'disconnected',
+          connected_at TEXT,
+          last_heartbeat_at TEXT,
+          lease_expires_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS runtime_session_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          original_session_id TEXT NOT NULL,
+          runtime TEXT NOT NULL,
+          connection_status TEXT NOT NULL,
+          disconnected_at TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `);
+    }
+
+    describe('Migration 022 Column Rollback', () => {
+      it('rollback restores state from pre-migration backup', async () => {
+        const dbPath = path.join(backupDir, 'm022-rollback.db');
+        const testDB = createTestDB(dbPath);
+        createPreM022Schema(testDB.db);
+        testDB.db.pragma('wal_checkpoint = TRUNCATE');
+
+        // Create backup before migration (columns don't exist yet)
+        const backupManager = new BackupManager(backupDir);
+        const backupResult = await backupManager.createBackup(dbPath, { method: 'binary', verify: true }, 'pre-m022');
+
+        // Record migration 022 with backup
+        const ledgerDb = new Database(dbPath);
+        const ledger = new MigrationLedger(ledgerDb);
+        ledger.initialize();
+        ledger.recordSuccess('022', '022_add_credential_id_to_runtime_sessions.sql', 'test-checksum', 100, backupResult.backupPath, 'system');
+
+        const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
+        const result = await engine.rollback('022');
+
+        assert.strictEqual(result.success, true, `Rollback should succeed: ${result.error}`);
+
+        // After rollback, database should match backup state (columns removed)
+        const cols = testDB.db.prepare('PRAGMA table_info(runtime_sessions)').all() as Array<{ name: string }>;
+        const colNames = cols.map(c => c.name);
+
+        // After rollback, generation and credential_id columns should NOT exist (restored from backup)
+        assert.strictEqual(colNames.includes('generation'), false, 'generation column should be removed after rollback (restored from pre-migration backup)');
+        assert.strictEqual(colNames.includes('credential_id'), false, 'credential_id column should be removed after rollback (restored from pre-migration backup)');
+
+        ledgerDb.close();
+        testDB.close();
+      });
+    });
+
+    describe('Migration 022 Safety Verification', () => {
+      it('verifyRollbackTarget for migration 022 shows safe status if backup exists', async () => {
+        const dbPath = path.join(backupDir, 'm022-verify.db');
+        const testDB = createTestDB(dbPath);
+        createPreM022Schema(testDB.db);
+        testDB.db.pragma('wal_checkpoint = TRUNCATE');
+        testDB.close();
+
+        const backupManager = new BackupManager(backupDir);
+        const backupResult = await backupManager.createBackup(dbPath, { method: 'binary', verify: true }, 'test-m022');
+
+        const ledgerDb = new Database(dbPath);
+        const ledger = new MigrationLedger(ledgerDb);
+        ledger.initialize();
+        ledger.recordSuccess('022', '022_add_credential_id_to_runtime_sessions.sql', 'test-checksum', 100, backupResult.backupPath, 'system');
+
+        const engine = createRollbackEngine(ledgerDb, { backupDir, ledger });
+        const result = engine.verifyRollbackTarget('022');
+
+        assert.strictEqual(result.safe, true, `Migration 022 should be safe to rollback: ${result.issues.join(', ')}`);
+        assert.strictEqual(result.can_proceed, true);
+
+        ledgerDb.close();
+      });
     });
   });
 });

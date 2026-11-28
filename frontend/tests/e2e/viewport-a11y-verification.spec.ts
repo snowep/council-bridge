@@ -25,7 +25,7 @@ const routes = [
   { name: 'Settings', path: '/settings' },
 ];
 
-const BASE_URL = 'http://localhost:5173';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
 
 test.describe('Viewport Verification', () => {
   for (const viewport of viewports) {

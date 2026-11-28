@@ -138,7 +138,7 @@ export class Validator {
       this.db.prepare('BEGIN IMMEDIATE TRANSACTION').run();
       this.db.prepare('ROLLBACK').run();
       return { name: 'database_not_locked', passed: true };
-    } catch (e) {
+    } catch {
       return { name: 'database_not_locked', passed: false, message: 'Database is locked' };
     }
   }

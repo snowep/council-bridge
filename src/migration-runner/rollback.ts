@@ -5,8 +5,6 @@ import Database from 'better-sqlite3';
 import * as fs from 'node:fs';
 import { MigrationLedger } from './ledger.js';
 import { BackupManager } from './backup.js';
-import { MigrationRegistry } from './registry.js';
-import { Migration } from './registry.js';
 
 export interface RollbackResult {
   success: boolean;
@@ -28,21 +26,17 @@ export class RollbackEngine {
   private db: Database.Database;
   private ledger: MigrationLedger;
   private backupManager: BackupManager;
-  private registry: MigrationRegistry;
-  private cleanupTimer: NodeJS.Timeout | null = null;
   private targetDbPath: string;
 
   constructor(
     db: Database.Database,
     ledger: MigrationLedger,
     backupManager: BackupManager,
-    registry: MigrationRegistry,
     targetDbPath?: string
   ) {
     this.db = db;
     this.ledger = ledger;
     this.backupManager = backupManager;
-    this.registry = registry;
     this.targetDbPath = targetDbPath ?? this.getDefaultDbPath(db);
   }
 
@@ -316,14 +310,12 @@ export function createRollbackEngine(
   db: Database.Database,
   options?: {
     ledger?: MigrationLedger;
-    registry?: MigrationRegistry;
     backupDir?: string;
     targetDbPath?: string;
   }
 ): RollbackEngine {
   const actualLedger = options?.ledger ?? new MigrationLedger(db);
-  const actualRegistry = options?.registry ?? new MigrationRegistry();
   const backupManager = new BackupManager(options?.backupDir ?? 'data/backups');
 
-  return new RollbackEngine(db, actualLedger, backupManager, actualRegistry, options?.targetDbPath);
+  return new RollbackEngine(db, actualLedger, backupManager, options?.targetDbPath);
 }

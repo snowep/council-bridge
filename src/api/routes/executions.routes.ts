@@ -56,30 +56,37 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
     params.push(autonomy_level);
   }
 
+  // P2: Apply requester filters at SQL level (not in JavaScript)
+  if (effectiveRequestedByType) {
+    whereClauses.push('requested_by_type = ?');
+    params.push(effectiveRequestedByType);
+  }
+  if (effectiveRequestedById) {
+    whereClauses.push('requested_by_id = ?');
+    params.push(effectiveRequestedById);
+  }
+
+  // P2: Apply task_id filter at SQL level (not in JavaScript)
+  if (task_id) {
+    whereClauses.push('task_id = ?');
+    params.push(task_id);
+  }
+
   const filterWhere = whereClauses.length > 0 ? 'WHERE ' + whereClauses.join(' AND ') : '';
 
-  // Get all executions matching filters (before authorization)
+  // Get all executions matching filters (authorization applied in SQL)
   const allRows = db.query(
     `SELECT * FROM execution_requests ${filterWhere} ORDER BY created_at DESC`,
     params
   ) as Record<string, any>[];
 
-  // Apply authorization filter
+  // Additional authorization check for founder-requested executions
+  // Non-founders can't see founder-requested executions even if they match filters
   const identity = ctx.owner_type === 'founder' ? null : ctx;
   const visible = allRows.filter(row => {
-    // Filter by task_id if provided
-    if (task_id && row.task_id !== task_id) return false;
-    // Authorization check
-    if (identity) {
-      const reqType = row.requested_by_type;
-      const reqId = row.requested_by_id;
-      if (reqType === 'staff') {
-        if (!(identity.owner_type === 'staff' && reqId === identity.owner_id)) return false;
-      } else if (reqType === 'division') {
-        if (!(identity.owner_type === 'division' && isDivisionMember(identity, reqId, db))) return false;
-      } else if (reqType === 'founder') {
-        return false; // Non-founder can't see founder-requested executions
-      }
+    // Authorization check for founder-requested executions
+    if (identity && row.requested_by_type === 'founder') {
+      return false; // Non-founder can't see founder-requested executions
     }
     return true;
   });

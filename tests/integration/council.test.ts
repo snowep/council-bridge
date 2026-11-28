@@ -61,7 +61,7 @@ describe('Council Database Schema', () => {
 
   test('should have schema_version table with version', () => {
     const row = testDbInstance.db.prepare('SELECT version FROM schema_version').get() as { version: string };
-    assert.strictEqual(row.version, '20.1.0');
+    assert.strictEqual(row.version, '22.0.0');
   });
 });
 

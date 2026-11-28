@@ -294,7 +294,7 @@ export interface DatabaseInstance {
 // Previous: 18.0.0 - execution_records table for MCP execution guard
 // Previous: 17.0.0 for runtime_sessions table (Phase 10)
 // Previous: 16.0.0 for Task 5: task_audit table
-export const SCHEMA_VERSION = '21.0.0';
+export const SCHEMA_VERSION = '22.0.0';
 
 function createDatabase(dbPath?: string): DatabaseInstance {
   const isProduction = process.env.NODE_ENV === 'production';

@@ -54,7 +54,7 @@ export class BackupManager {
     const opts = { ...this.defaultOptions, ...options };
     const timestamp = this.generateTimestamp();
     const backupPath = path.join(this.backupDir, this.getBackupFileName(prefix, opts.method, timestamp));
-    const startTime = Date.now();
+    // startTime is reserved for future progress tracking
 
     try {
       switch (opts.method) {

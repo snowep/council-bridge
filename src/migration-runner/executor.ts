@@ -222,6 +222,21 @@ export class MigrationExecutor {
 
       if (!postValidation.passed) {
         error = new Error(`Post-migration validation failed: ${postValidation.checks.filter(c => !c.passed).map(c => c.name).join(', ')}`);
+
+        // CRITICAL: Rollback is not possible (SQL already committed), so restore from backup
+        if (backupResult?.backupPath) {
+          try {
+            this.logger.info(`Post-validation failed, restoring from backup`, { migrationId, backupPath: backupResult.backupPath });
+            await this.backupManager.restoreBackup(backupResult.backupPath, this.dbPath);
+            this.logger.info(`Restored from backup after validation failure`, { migrationId });
+          } catch (restoreError) {
+            this.logger.error(`Failed to restore from backup after validation failure`, {
+              migrationId,
+              restoreError: String(restoreError)
+            });
+          }
+        }
+
         throw error;
       }
 
@@ -580,14 +595,10 @@ export class MigrationExecutor {
 
       visiting.add(id);
 
-      // Visit dependencies first (topological order)
-      // Note: Dependencies that don't exist in the registry are skipped
-      // This allows for dependency ranges that may include non-existent migrations
+      // P2: Fail-closed on missing dependencies
       for (const depId of migration.dependencies) {
         if (!migrationMap.has(depId)) {
-          // Dependency doesn't exist - could be from a range that includes missing migrations
-          // Skip it and continue
-          continue;
+          throw new Error(`Dependency ${depId} for migration ${id} not found in registry`);
         }
 
         if (!result.has(depId)) {
@@ -605,114 +616,5 @@ export class MigrationExecutor {
     }
 
     return result;
-  }
-}
-
-export class RollbackEngine {
-  private backupManager: BackupManager;
-  private ledger: MigrationLedger;
-  private logger: Logger;
-  private dbPath: string;
-
-  private getDefaultDbPath(db: Database.Database): string {
-    // Try to get path from database object; fall back to standard path
-    // better-sqlite3 Database has a .name property containing the path
-    const dbName = (db as any).name;
-    if (dbName && typeof dbName === 'string' && dbName !== ':memory:') {
-      return dbName;
-    }
-    return 'data/council.db';
-  }
-
-  constructor(
-    db: Database.Database,
-    backupManager: BackupManager,
-    ledger: MigrationLedger,
-    logger?: Logger
-  ) {
-    this.backupManager = backupManager;
-    this.ledger = ledger;
-    this.logger = logger || new ConsoleLogger();
-    this.dbPath = this.getDefaultDbPath(db);
-  }
-
-  async rollback(migrationId: string, method: 'backup' | 'reapply' = 'backup'): Promise<boolean> {
-    const entry = this.ledger.getAll().find(e => e.migration_id === migrationId);
-    if (!entry || entry.status !== 'success') {
-      this.logger.warn(`Cannot rollback ${migrationId}: not applied or not successful`, { migrationId, entry });
-      return false;
-    }
-
-    this.logger.info(`Rolling back migration ${migrationId}`, { method, backupPath: entry.backup_path });
-
-    try {
-      if (method === 'backup' && entry.backup_path) {
-        this.backupManager.restoreBackup(entry.backup_path, this.dbPath);
-      }
-      // reapply method would need Phase 4 schema recreation - not implemented
-
-      this.ledger.recordRolledBack(
-        migrationId,
-        entry.filename,
-        entry.checksum,
-        entry.backup_path,
-        'rollback',
-        { method }
-      );
-
-      this.logger.info(`Rollback of ${migrationId} complete`, { migrationId });
-      return true;
-    } catch (e) {
-      this.logger.error(`Rollback of ${migrationId} failed`, { migrationId, error: String(e) });
-      return false;
-    }
-  }
-
-  async rollbackTo(migrationId: string): Promise<boolean> {
-    const applied = this.ledger.getAll()
-      .filter(e => e.status === 'success')
-      .sort((a, b) => b.applied_at.localeCompare(a.applied_at));
-
-    const targetIndex = applied.findIndex(e => e.migration_id === migrationId);
-    if (targetIndex === -1) {
-      this.logger.error(`Target migration ${migrationId} not found in ledger`);
-      return false;
-    }
-
-    // Rollback all migrations after the target (newest first)
-    const toRollback = applied.slice(0, targetIndex);
-    this.logger.info(`Rolling back ${toRollback.length} migrations to ${migrationId}`, {
-      migrations: toRollback.map(e => e.migration_id)
-    });
-
-    for (const entry of toRollback) {
-      const success = await this.rollback(entry.migration_id);
-      if (!success) {
-        this.logger.error(`Rollback failed at ${entry.migration_id}, stopping`);
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  async rollbackAll(): Promise<boolean> {
-    const applied = this.ledger.getAll()
-      .filter(e => e.status === 'success')
-      .sort((a, b) => b.applied_at.localeCompare(a.applied_at));
-
-    this.logger.info(`Rolling back all ${applied.length} migrations`, {
-      migrations: applied.map(e => e.migration_id)
-    });
-
-    for (const entry of applied) {
-      const success = await this.rollback(entry.migration_id);
-      if (!success) {
-        this.logger.error(`Rollback failed at ${entry.migration_id}, stopping`);
-        return false;
-      }
-    }
-
-    return true;
   }
 }

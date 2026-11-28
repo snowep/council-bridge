@@ -175,22 +175,22 @@ export default function DeliverablesPage() {
 
   const fetchReviewers = async () => {
     try {
-      const seatsRes = await apiClient.get<{ data: any[] }>('/api/council/seats').catch(() => ({ data: [] }));
+      const seatsRes = await apiClient.get<{ seats: any[] }>('/api/council/seats').catch(() => ({ seats: [] }));
       const staffRes = await apiClient.get<{ staff: any[] }>('/api/staff').catch(() => ({ staff: [] }));
-      const foundersRes = await apiClient.get<{ founders: string[] }>('/api/founders').catch(() => ({ founders: [] }));
+      const foundersRes = await apiClient.get<{ data: string[] }>('/api/founders').catch(() => ({ data: [] }));
 
       const reviewerList: { type: ReviewerType; id: string; label: string }[] = [
         { type: 'founder', id: 'founder', label: 'Founder' },
       ];
 
-      (foundersRes.founders || []).forEach((f: string) => {
+      (foundersRes.data || []).forEach((f: string) => {
         reviewerList.push({ type: 'founder', id: f, label: f });
       });
 
-      (seatsRes.data || []).map((s: any) => ({
+      (seatsRes.seats || []).map((s: any) => ({
         type: 'council' as ReviewerType,
         id: s.seat_id,
-        label: s.name || s.seat_id,
+        label: s.seat_name || s.name || s.seat_id,
       })).forEach(r => reviewerList.push(r));
 
       (staffRes.staff || []).map((s: any) => ({

@@ -39,7 +39,7 @@ import { useState } from 'react';
 import { useAppAuth } from '../use-app-auth';
 import { useThemeStore } from '../../shared/theme';
 
-const LOCAL_SINGLE_USER_MODE = import.meta.env.VITE_LOCAL_SINGLE_USER_MODE === 'true' || import.meta.env.DEV;
+const LOCAL_SINGLE_USER_MODE = import.meta.env.VITE_LOCAL_SINGLE_USER_MODE === 'true';
 
 const drawerWidth = 260;
 

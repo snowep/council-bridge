@@ -614,7 +614,9 @@ export function reviewDeliverable(db: DatabaseInstance, ctx: OperationContext, i
     throw new Error(`Deliverable '${input.deliverable_id}' not found`);
   }
 
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const deliverableRecord = deliverable[0] as any;
+
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length === 0) {
     throw new Error('Associated task not found');
   }
@@ -1099,7 +1101,9 @@ export function assignReviewer(
     throw new Error(`Deliverable '${input.deliverable_id}' not found`);
   }
 
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const deliverableRecord = deliverable[0] as any;
+
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length === 0) {
     throw new Error('Associated task not found');
   }
@@ -1150,7 +1154,7 @@ export function assignReviewer(
   // Preserve and update audit_log
   let existingAuditLog: any[] = [];
   try {
-    existingAuditLog = JSON.parse(deliverable[0].audit_log || '[]');
+    existingAuditLog = JSON.parse(deliverableRecord.audit_log || '[]');
   } catch {
     existingAuditLog = [];
   }
@@ -1165,23 +1169,23 @@ export function assignReviewer(
   const updatedAuditLog = [...existingAuditLog, newAuditEntry];
 
   db.runPreparedStatement('updateDeliverable', [
-    deliverable[0].content,
-    deliverable[0].status,
-    deliverable[0].reviewed_by_type,
-    deliverable[0].reviewed_by_id,
-    deliverable[0].reviewed_at,
-    deliverable[0].version,
-    deliverable[0].quality_score,
+    deliverableRecord.content,
+    deliverableRecord.status,
+    deliverableRecord.reviewed_by_type,
+    deliverableRecord.reviewed_by_id,
+    deliverableRecord.reviewed_at,
+    deliverableRecord.version,
+    deliverableRecord.quality_score,
     input.reviewer_type,
     input.reviewer_id,
-    deliverable[0].approved_at,
-    deliverable[0].approved_by_type,
-    deliverable[0].approved_by_id,
-    deliverable[0].founder_signature,
-    deliverable[0].founder_signed_at,
-    deliverable[0].revision_notes,
-    deliverable[0].file_references,
-    deliverable[0].task_relationships,
+    deliverableRecord.approved_at,
+    deliverableRecord.approved_by_type,
+    deliverableRecord.approved_by_id,
+    deliverableRecord.founder_signature,
+    deliverableRecord.founder_signed_at,
+    deliverableRecord.revision_notes,
+    deliverableRecord.file_references,
+    deliverableRecord.task_relationships,
     JSON.stringify(updatedAuditLog),
     null, // execution_id
     input.deliverable_id
@@ -1208,7 +1212,14 @@ export function requestRevision(
     throw new Error(`Deliverable '${input.deliverable_id}' not found`);
   }
 
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const deliverableRecord = deliverable[0] as any;
+
+  // P2: State validation - must be in 'submitted' state to request revision
+  if (deliverableRecord.status !== 'submitted') {
+    throw new Error(`Cannot request revision on deliverable in '${deliverableRecord.status}' state. Deliverable must be in 'submitted' state.`);
+  }
+
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length === 0) {
     throw new Error('Associated task not found');
   }
@@ -1218,12 +1229,12 @@ export function requestRevision(
 
   // === AUTHORIZATION CHECK BEFORE REVISION REQUEST ===
   // Apply the same reviewer policy as approveDeliverable
-  if (deliverable[0].reviewer_type === 'council') {
+  if (deliverableRecord.reviewer_type === 'council') {
     // Council reviewer: must be the designated seat
-    if (identity.owner_type !== 'seat' || deliverable[0].reviewer_id !== identity.owner_id) {
+    if (identity.owner_type !== 'seat' || deliverableRecord.reviewer_id !== identity.owner_id) {
       throw new Error('Authorization denied: Only the designated Council reviewer can request revision');
     }
-  } else if (deliverable[0].reviewer_type === 'division_head') {
+  } else if (deliverableRecord.reviewer_type === 'division_head') {
     // Division Head reviewer: must be a staff member or division head who is the division head
     if (identity.owner_type !== 'staff' && identity.owner_type !== 'division' && identity.owner_type !== 'founder') {
       throw new Error('Authorization denied: Division Head reviewer must be a staff member or division head');
@@ -1232,7 +1243,7 @@ export function requestRevision(
     if (!isDivisionHead(identity, taskDivision, db)) {
       throw new Error('Authorization denied: Only the Division Head reviewer can request revision');
     }
-  } else if (deliverable[0].reviewer_type === 'founder') {
+  } else if (deliverableRecord.reviewer_type === 'founder') {
     // Founder reviewer: must be a founder
     if (!(identity.owner_type === 'founder' && identity.owner_id === 'founder')) {
       throw new Error('Authorization denied: Founder reviewer must be a founder');
@@ -1241,8 +1252,8 @@ export function requestRevision(
     // No reviewer assigned - only submitter or Founder can request revision
     // This allows Level 1 auto-approval scenarios
     if (identity.owner_type !== 'founder') {
-      if (deliverable[0].submitted_by_type !== identity.owner_type ||
-          deliverable[0].submitted_by_id !== identity.owner_id) {
+      if (deliverableRecord.submitted_by_type !== identity.owner_type ||
+          deliverableRecord.submitted_by_id !== identity.owner_id) {
         throw new Error('Authorization denied: Only the deliverable submitter or Founder can request revision when no reviewer is assigned');
       }
     }
@@ -1250,50 +1261,62 @@ export function requestRevision(
 
   const now = new Date().toISOString();
 
-  // Update deliverable to revision_requested (don't archive yet - resubmit will archive)
-  db.runPreparedStatement('updateDeliverable', [
-    deliverable[0].content,
-    'revision_requested',
-    deliverable[0].reviewed_by_type,
-    deliverable[0].reviewed_by_id,
-    deliverable[0].reviewed_at,
-    deliverable[0].version,
-    deliverable[0].quality_score,
-    deliverable[0].reviewer_type,
-    deliverable[0].reviewer_id,
-    deliverable[0].approved_at,
-    deliverable[0].approved_by_type,
-    deliverable[0].approved_by_id,
-    deliverable[0].founder_signature,
-    deliverable[0].founder_signed_at,
-    input.revision_notes,
-    '[]', // file_references
-    '[]', // task_relationships
-    deliverable[0].audit_log, // preserve existing audit_log
-    null, // execution_id
-    input.deliverable_id
-  ]);
+  // P2: Execute all operations atomically within a transaction
+  db.db.exec('BEGIN IMMEDIATE TRANSACTION');
 
-  // Create audit memory entry
-  const memoryId = uniqueId('mem');
-  createMemory(db, {
-    memory_id: memoryId,
-    owner_type: identity.owner_type as MemoryOwnerType,
-    owner_id: identity.owner_id,
-    category: 'task_history',
-    memory_type: 'deliverable_revision_requested',
-    title: `Revision Requested: ${deliverable[0].deliverable_id}`,
-    content: JSON.stringify({
-      action: 'request_revision',
-      deliverable_id: input.deliverable_id,
-      requested_by_type: identity.owner_type,
-      requested_by_id: identity.owner_id,
-      revision_notes: input.revision_notes,
-      requested_at: now
-    }),
-    tags: ['task', 'deliverable', 'revision', input.deliverable_id],
-    confidence: 1.0
-  });
+  try {
+    // Update deliverable to revision_requested (don't archive yet - resubmit will archive)
+    db.runPreparedStatement('updateDeliverable', [
+      deliverableRecord.content,
+      'revision_requested',
+      deliverableRecord.reviewed_by_type,
+      deliverableRecord.reviewed_by_id,
+      deliverableRecord.reviewed_at,
+      deliverableRecord.version,
+      deliverableRecord.quality_score,
+      deliverableRecord.reviewer_type,
+      deliverableRecord.reviewer_id,
+      deliverableRecord.approved_at,
+      deliverableRecord.approved_by_type,
+      deliverableRecord.approved_by_id,
+      deliverableRecord.founder_signature,
+      deliverableRecord.founder_signed_at,
+      input.revision_notes,
+      '[]', // file_references
+      '[]', // task_relationships
+      deliverableRecord.audit_log, // preserve existing audit_log
+      null, // execution_id
+      input.deliverable_id
+    ]);
+
+    // Create audit memory entry
+    const memoryId = uniqueId('mem');
+    createMemory(db, {
+      memory_id: memoryId,
+      owner_type: identity.owner_type as MemoryOwnerType,
+      owner_id: identity.owner_id,
+      category: 'task_history',
+      memory_type: 'deliverable_revision_requested',
+      title: `Revision Requested: ${deliverableRecord.deliverable_id}`,
+      content: JSON.stringify({
+        action: 'request_revision',
+        deliverable_id: input.deliverable_id,
+        requested_by_type: identity.owner_type,
+        requested_by_id: identity.owner_id,
+        revision_notes: input.revision_notes,
+        requested_at: now
+      }),
+      tags: ['task', 'deliverable', 'revision', input.deliverable_id],
+      confidence: 1.0
+    });
+
+    // Commit transaction
+    db.db.exec('COMMIT');
+  } catch (error) {
+    // Rollback on any error
+    db.db.exec('ROLLBACK');
+    throw error;
+  }
 
   return {
     deliverable_id: input.deliverable_id,
@@ -1318,16 +1341,18 @@ export function resubmitDeliverable(
     throw new Error(`Deliverable '${input.deliverable_id}' not found`);
   }
 
+  const deliverableRecord = deliverable[0] as any;
+
   // Only original submitter or founder can resubmit
   if (identity.owner_type !== 'founder') {
-    if (deliverable[0].submitted_by_type !== identity.owner_type ||
-        deliverable[0].submitted_by_id !== identity.owner_id) {
+    if (deliverableRecord.submitted_by_type !== identity.owner_type ||
+        deliverableRecord.submitted_by_id !== identity.owner_id) {
       throw new Error('Only the original submitter or Founder can resubmit deliverable');
     }
   }
 
   // Must be in revision_requested status
-  if (deliverable[0].status !== 'revision_requested') {
+  if (deliverableRecord.status !== 'revision_requested') {
     throw new Error('Deliverable is not in revision_requested status');
   }
 
@@ -1337,26 +1362,26 @@ export function resubmitDeliverable(
   }
 
   const now = new Date().toISOString();
-  const newVersion = deliverable[0].version + 1;
+  const newVersion = deliverableRecord.version + 1;
 
   // Archive previous version (the revision_requested version)
   db.runPreparedStatement('insertDeliverableVersion', [
     uniqueId('ver'),
     input.deliverable_id,
-    deliverable[0].version,
-    deliverable[0].content,
-    deliverable[0].quality_score,
-    deliverable[0].status,
-    deliverable[0].submitted_by_type,
-    deliverable[0].submitted_by_id,
-    deliverable[0].revision_notes,
+    deliverableRecord.version,
+    deliverableRecord.content,
+    deliverableRecord.quality_score,
+    deliverableRecord.status,
+    deliverableRecord.submitted_by_type,
+    deliverableRecord.submitted_by_id,
+    deliverableRecord.revision_notes,
     now  // created_at - use current timestamp
   ]);
 
   // Preserve existing audit_log and append resubmission entry
   let existingAuditLog: any[] = [];
   try {
-    existingAuditLog = JSON.parse(deliverable[0].audit_log || '[]');
+    existingAuditLog = JSON.parse(deliverableRecord.audit_log || '[]');
   } catch {
     existingAuditLog = [];
   }
@@ -1364,7 +1389,7 @@ export function resubmitDeliverable(
     action: 'resubmission',
     resubmitted_by_type: identity.owner_type,
     resubmitted_by_id: identity.owner_id,
-    revision_notes: deliverable[0].revision_notes,
+    revision_notes: deliverableRecord.revision_notes,
     resubmitted_at: now
   };
   const updatedAuditLog = [...existingAuditLog, newAuditEntry];
@@ -1378,23 +1403,23 @@ export function resubmitDeliverable(
     null, // reviewed_at
     newVersion,
     input.quality_score ?? null,
-    deliverable[0].reviewer_type,
-    deliverable[0].reviewer_id,
+    deliverableRecord.reviewer_type,
+    deliverableRecord.reviewer_id,
     null, // approved_at
     null, // approved_by_type
     null, // approved_by_id
     null, // founder_signature
     null, // founder_signed_at
     null, // revision_notes
-    deliverable[0].file_references,
-    deliverable[0].task_relationships,
+    deliverableRecord.file_references,
+    deliverableRecord.task_relationships,
     JSON.stringify(updatedAuditLog),
     null, // execution_id
     input.deliverable_id
   ]);
 
   // Update task status back to review
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length > 0) {
     db.db.prepare('UPDATE tasks SET status = ?, updated_at = ? WHERE task_id = ?').run(
       'review', now, task[0].task_id
@@ -1413,7 +1438,7 @@ export function resubmitDeliverable(
     content: JSON.stringify({
       action: 'resubmit_deliverable',
       deliverable_id: input.deliverable_id,
-      task_id: deliverable[0].task_id,
+      task_id: deliverableRecord.task_id,
       resubmitted_by_type: identity.owner_type,
       resubmitted_by_id: identity.owner_id,
       new_version: newVersion,
@@ -1426,15 +1451,15 @@ export function resubmitDeliverable(
 
   return {
     deliverable_id: input.deliverable_id,
-    task_id: deliverable[0].task_id,
+    task_id: deliverableRecord.task_id,
     status: 'submitted',
     version: newVersion,
     quality_score: input.quality_score ?? null,
-    created_at: deliverable[0].created_at
+    created_at: deliverableRecord.created_at
   };
 }
 
-// Approve a deliverable with HITL enforcement
+// Approve a deliverable with HITL enforcement and transaction safety
 export function approveDeliverable(
   db: DatabaseInstance,
   ctx: OperationContext,
@@ -1450,7 +1475,14 @@ export function approveDeliverable(
     throw new Error(`Deliverable '${input.deliverable_id}' not found`);
   }
 
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const deliverableRecord = deliverable[0] as any;
+
+  // P2: State validation - must be in 'submitted' state to approve
+  if (deliverableRecord.status !== 'submitted') {
+    throw new Error(`Cannot approve deliverable in '${deliverableRecord.status}' state. Deliverable must be in 'submitted' state.`);
+  }
+
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length === 0) {
     throw new Error('Associated task not found');
   }
@@ -1460,18 +1492,18 @@ export function approveDeliverable(
 
   // === HITL CHECK FIRST ===
   // Determine level-based requirements (quality threshold + authorization by autonomy level)
-  const hitlResult = enforceHITLApproval(db, ctx, taskRecord, input.quality_score ?? deliverable[0].quality_score ?? 0);
+  const hitlResult = enforceHITLApproval(db, ctx, taskRecord, input.quality_score ?? deliverableRecord.quality_score ?? 0);
 
   // === REVIEWER POLICY (after HITL check passes) ===
   // If a reviewer is assigned, verify the approver has the correct role
   // For council reviewer: must be the designated seat
   // For division_head reviewer: must be division head (HITL already validated level)
   // For founder reviewer: must be founder (HITL already validated level)
-  if (deliverable[0].reviewer_type === 'council') {
-    if (identity.owner_type !== 'seat' || deliverable[0].reviewer_id !== identity.owner_id) {
+  if (deliverableRecord.reviewer_type === 'council') {
+    if (identity.owner_type !== 'seat' || deliverableRecord.reviewer_id !== identity.owner_id) {
       throw new Error('Authorization denied: Only the designated Council reviewer can approve');
     }
-  } else if (deliverable[0].reviewer_type === 'division_head') {
+  } else if (deliverableRecord.reviewer_type === 'division_head') {
     // Allow both staff and division owner_type for division_head reviewer
     if (identity.owner_type !== 'staff' && identity.owner_type !== 'founder' && identity.owner_type !== 'division') {
       throw new Error('Authorization denied: Division Head reviewer must be a staff member or division head');
@@ -1479,7 +1511,7 @@ export function approveDeliverable(
     if (!isDivisionHead(identity, taskDivision, db)) {
       throw new Error('Authorization denied: Not the Division Head for this task\'s division');
     }
-  } else if (deliverable[0].reviewer_type === 'founder') {
+  } else if (deliverableRecord.reviewer_type === 'founder') {
     if (identity.owner_type !== 'founder') {
       throw new Error('Authorization denied: Founder reviewer must be a founder');
     }
@@ -1489,8 +1521,8 @@ export function approveDeliverable(
     if (hitlResult.requiresFounderSig === false) {
       // Level 1 - verify submitter is the approver (or founder)
       if (identity.owner_type !== 'founder') {
-        if (deliverable[0].submitted_by_type !== identity.owner_type ||
-            deliverable[0].submitted_by_id !== identity.owner_id) {
+        if (deliverableRecord.submitted_by_type !== identity.owner_type ||
+            deliverableRecord.submitted_by_id !== identity.owner_id) {
           throw new Error('Authorization denied: Only the deliverable submitter or Founder can approve when no reviewer is assigned');
         }
       }
@@ -1510,122 +1542,134 @@ export function approveDeliverable(
 
   const now = new Date().toISOString();
 
-  // Archive current version
-  db.runPreparedStatement('insertDeliverableVersion', [
-    uniqueId('ver'),
-    input.deliverable_id,
-    deliverable[0].version,
-    deliverable[0].content,
-    input.quality_score ?? deliverable[0].quality_score,
-    deliverable[0].status,
-    deliverable[0].submitted_by_type,
-    deliverable[0].submitted_by_id,
-    deliverable[0].revision_notes,
-    deliverable[0].created_at
-  ]);
+  // P2: Execute all operations atomically within a transaction
+  db.db.exec('BEGIN IMMEDIATE TRANSACTION');
 
-  // Preserve and update audit_log
-  let existingAuditLog: any[] = [];
   try {
-    existingAuditLog = JSON.parse(deliverable[0].audit_log || '[]');
-  } catch {
-    existingAuditLog = [];
-  }
-  const autonomyLevel = db.query('SELECT autonomy_level FROM task_autonomy_levels WHERE task_type = ?', [taskRecord.title])[0]?.autonomy_level ?? null;
-  const newAuditEntry = {
-    action: 'approval',
-    approved_by_type: identity.owner_type,
-    approved_by_id: identity.owner_id,
-    quality_score: input.quality_score,
-    autonomy_level: autonomyLevel,
-    founder_signature_provided: hitlResult.requiresFounderSig,
-    approved_at: now
-  };
-  const updatedAuditLog = [...existingAuditLog, newAuditEntry];
+    // Archive current version
+    db.runPreparedStatement('insertDeliverableVersion', [
+      uniqueId('ver'),
+      input.deliverable_id,
+      deliverableRecord.version,
+      deliverableRecord.content,
+      input.quality_score ?? deliverableRecord.quality_score,
+      deliverableRecord.status,
+      deliverableRecord.submitted_by_type,
+      deliverableRecord.submitted_by_id,
+      deliverableRecord.revision_notes,
+      deliverableRecord.created_at
+    ]);
 
-  // Map identity owner_type to approved_by_type and get the approver's ID
-  let approvedByType: 'founder' | 'council' | 'division_head';
-  let approvedById: string;
-  if (identity.owner_type === 'founder') {
-    approvedByType = 'founder';
-    approvedById = identity.owner_id;
-  } else if (identity.owner_type === 'division') {
-    // Division owner approving - use division head's staff_id as the approver
-    approvedByType = 'division_head';
-    const divisionHead = db.query('SELECT head_staff_id FROM divisions WHERE division_id = ?', [identity.owner_id])[0];
-    approvedById = divisionHead?.head_staff_id ?? identity.owner_id;
-  } else if (identity.owner_type === 'staff') {
-    // Staff member approving
-    approvedByType = 'division_head'; // Staff division heads are recorded as division_head type
-    approvedById = identity.owner_id;
-  } else if (identity.owner_type === 'seat') {
-    approvedByType = 'council';
-    approvedById = identity.owner_id;
-  } else {
-    throw new Error('Invalid identity type for approval');
-  }
-
-  // Update deliverable to accepted
-  db.runPreparedStatement('updateDeliverable', [
-    deliverable[0].content,
-    'accepted',
-    deliverable[0].reviewer_type,
-    deliverable[0].reviewer_id,
-    deliverable[0].reviewed_at,
-    deliverable[0].version,
-    input.quality_score ?? deliverable[0].quality_score,
-    deliverable[0].reviewer_type,
-    deliverable[0].reviewer_id,
-    now,  // approved_at
-    approvedByType,
-    approvedById,
-    hitlResult.requiresFounderSig ? input.founder_signature : null,
-    hitlResult.requiresFounderSig ? now : null,
-    null, // revision_notes
-    deliverable[0].file_references,
-    deliverable[0].task_relationships,
-    JSON.stringify(updatedAuditLog),
-    null, // execution_id
-    input.deliverable_id
-  ]);
-
-  // Update task status to completed
-  db.db.prepare('UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE task_id = ?').run(
-    'completed', now, now, taskRecord.task_id
-  );
-
-  // Create audit memory entry
-  const memoryId = uniqueId('mem');
-  createMemory(db, {
-    memory_id: memoryId,
-    owner_type: identity.owner_type as MemoryOwnerType,
-    owner_id: identity.owner_id,
-    category: 'task_history',
-    memory_type: 'deliverable_approval',
-    title: `Deliverable Approved: ${input.deliverable_id}`,
-    content: JSON.stringify({
-      action: 'approve_deliverable',
-      deliverable_id: input.deliverable_id,
-      task_id: taskRecord.task_id,
+    // Preserve and update audit_log
+    let existingAuditLog: any[] = [];
+    try {
+      existingAuditLog = JSON.parse(deliverableRecord.audit_log || '[]');
+    } catch {
+      existingAuditLog = [];
+    }
+    const autonomyLevel = db.query('SELECT autonomy_level FROM task_autonomy_levels WHERE task_type = ?', [taskRecord.title])[0]?.autonomy_level ?? null;
+    const newAuditEntry = {
+      action: 'approval',
       approved_by_type: identity.owner_type,
       approved_by_id: identity.owner_id,
       quality_score: input.quality_score,
-      autonomy_level: db.query('SELECT autonomy_level FROM task_autonomy_levels WHERE task_type = ?', [taskRecord.title])[0]?.autonomy_level ?? 1,
+      autonomy_level: autonomyLevel,
       founder_signature_provided: hitlResult.requiresFounderSig,
       approved_at: now
-    }),
-    tags: ['task', 'deliverable', 'approval', input.deliverable_id],
-    confidence: 1.0
-  });
+    };
+    const updatedAuditLog = [...existingAuditLog, newAuditEntry];
 
-  return {
-    deliverable_id: input.deliverable_id,
-    approved: true,
-    requires_founder_sig: hitlResult.requiresFounderSig
-  };
+    // Map identity owner_type to approved_by_type and get the approver's ID
+    let approvedByType: 'founder' | 'council' | 'division_head';
+    let approvedById: string;
+    if (identity.owner_type === 'founder') {
+      approvedByType = 'founder';
+      approvedById = identity.owner_id;
+    } else if (identity.owner_type === 'division') {
+      // Division owner approving - use division head's staff_id as the approver
+      approvedByType = 'division_head';
+      const divisionHead = db.query('SELECT head_staff_id FROM divisions WHERE division_id = ?', [identity.owner_id])[0];
+      approvedById = divisionHead?.head_staff_id ?? identity.owner_id;
+    } else if (identity.owner_type === 'staff') {
+      // Staff member approving
+      approvedByType = 'division_head'; // Staff division heads are recorded as division_head type
+      approvedById = identity.owner_id;
+    } else if (identity.owner_type === 'seat') {
+      approvedByType = 'council';
+      approvedById = identity.owner_id;
+    } else {
+      throw new Error('Invalid identity type for approval');
+    }
+
+    // Update deliverable to accepted
+    db.runPreparedStatement('updateDeliverable', [
+      deliverableRecord.content,
+      'accepted',
+      deliverableRecord.reviewer_type,
+      deliverableRecord.reviewer_id,
+      deliverableRecord.reviewed_at,
+      deliverableRecord.version,
+      input.quality_score ?? deliverableRecord.quality_score,
+      deliverableRecord.reviewer_type,
+      deliverableRecord.reviewer_id,
+      now,  // approved_at
+      approvedByType,
+      approvedById,
+      hitlResult.requiresFounderSig ? input.founder_signature : null,
+      hitlResult.requiresFounderSig ? now : null,
+      null, // revision_notes
+      deliverableRecord.file_references,
+      deliverableRecord.task_relationships,
+      JSON.stringify(updatedAuditLog),
+      null, // execution_id
+      input.deliverable_id
+    ]);
+
+    // Update task status to completed
+    db.db.prepare('UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE task_id = ?').run(
+      'completed', now, now, taskRecord.task_id
+    );
+
+    // Create audit memory entry
+    const memoryId = uniqueId('mem');
+    createMemory(db, {
+      memory_id: memoryId,
+      owner_type: identity.owner_type as MemoryOwnerType,
+      owner_id: identity.owner_id,
+      category: 'task_history',
+      memory_type: 'deliverable_approval',
+      title: `Deliverable Approved: ${input.deliverable_id}`,
+      content: JSON.stringify({
+        action: 'approve_deliverable',
+        deliverable_id: input.deliverable_id,
+        task_id: taskRecord.task_id,
+        approved_by_type: identity.owner_type,
+        approved_by_id: identity.owner_id,
+        quality_score: input.quality_score,
+        autonomy_level: db.query('SELECT autonomy_level FROM task_autonomy_levels WHERE task_type = ?', [taskRecord.title])[0]?.autonomy_level ?? 1,
+        founder_signature_provided: hitlResult.requiresFounderSig,
+        approved_at: now
+      }),
+      tags: ['task', 'deliverable', 'approval', input.deliverable_id],
+      confidence: 1.0
+    });
+
+    // Commit transaction
+    db.db.exec('COMMIT');
+
+    return {
+      deliverable_id: input.deliverable_id,
+      approved: true,
+      requires_founder_sig: hitlResult.requiresFounderSig
+    };
+  } catch (error) {
+    // Rollback on any error
+    db.db.exec('ROLLBACK');
+    throw error;
+  }
 }
 
-// Reject a deliverable with proper reviewer authorization
+// Reject a deliverable with proper reviewer authorization and transaction safety
 export function rejectDeliverable(
   db: DatabaseInstance,
   ctx: OperationContext,
@@ -1641,7 +1685,14 @@ export function rejectDeliverable(
     throw new Error(`Deliverable '${input.deliverable_id}' not found`);
   }
 
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const deliverableRecord = deliverable[0] as any;
+
+  // P2: State validation - must be in 'submitted' state to reject
+  if (deliverableRecord.status !== 'submitted') {
+    throw new Error(`Cannot reject deliverable in '${deliverableRecord.status}' state. Deliverable must be in 'submitted' state.`);
+  }
+
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length === 0) {
     throw new Error('Associated task not found');
   }
@@ -1652,15 +1703,15 @@ export function rejectDeliverable(
   // === AUTHORIZATION CHECK BEFORE REJECTION ===
   // Apply the same reviewer policy as approveDeliverable
   // If no reviewer assigned, only founder can reject
-  if (!deliverable[0].reviewer_type || deliverable[0].reviewer_type === null) {
+  if (!deliverableRecord.reviewer_type || deliverableRecord.reviewer_type === null) {
     if (identity.owner_type !== 'founder') {
       throw new Error('Authorization denied: No reviewer assigned, only Founder can reject');
     }
-  } else if (deliverable[0].reviewer_type === 'council') {
-    if (identity.owner_type !== 'seat' || deliverable[0].reviewer_id !== identity.owner_id) {
+  } else if (deliverableRecord.reviewer_type === 'council') {
+    if (identity.owner_type !== 'seat' || deliverableRecord.reviewer_id !== identity.owner_id) {
       throw new Error('Authorization denied: Only the designated Council reviewer can reject');
     }
-  } else if (deliverable[0].reviewer_type === 'division_head') {
+  } else if (deliverableRecord.reviewer_type === 'division_head') {
     // Allow both staff and division owner_type for division_head reviewer
     if (identity.owner_type !== 'staff' && identity.owner_type !== 'founder' && identity.owner_type !== 'division') {
       throw new Error('Authorization denied: Division Head reviewer must be a staff member or division head');
@@ -1668,7 +1719,7 @@ export function rejectDeliverable(
     if (!isDivisionHead(identity, taskDivision, db)) {
       throw new Error('Authorization denied: Not the Division Head for this task\'s division');
     }
-  } else if (deliverable[0].reviewer_type === 'founder') {
+  } else if (deliverableRecord.reviewer_type === 'founder') {
     if (identity.owner_type !== 'founder') {
       throw new Error('Authorization denied: Founder reviewer must be a founder');
     }
@@ -1676,110 +1727,120 @@ export function rejectDeliverable(
 
   const now = new Date().toISOString();
 
-  // Archive current version with proper created_at timestamp
-  db.runPreparedStatement('insertDeliverableVersion', [
-    uniqueId('ver'),
-    input.deliverable_id,
-    deliverable[0].version,
-    deliverable[0].content,
-    deliverable[0].quality_score,
-    deliverable[0].status,
-    deliverable[0].submitted_by_type,
-    deliverable[0].submitted_by_id,
-    deliverable[0].revision_notes,
-    now  // created_at - use current timestamp
-  ]);
+  // P2: Execute all operations atomically within a transaction
+  db.db.exec('BEGIN IMMEDIATE TRANSACTION');
 
-  // Preserve existing audit_log and append rejection entry
-  let existingAuditLog: any[] = [];
   try {
-    existingAuditLog = JSON.parse(deliverable[0].audit_log || '[]');
-  } catch {
-    existingAuditLog = [];
-  }
-  const newAuditEntry = {
-    action: 'rejection',
-    rejected_by_type: identity.owner_type,
-    rejected_by_id: identity.owner_id,
-    rejection_reason: input.rejection_reason,
-    rejected_at: now
-  };
-  const updatedAuditLog = [...existingAuditLog, newAuditEntry];
+    // Archive current version with proper created_at timestamp
+    db.runPreparedStatement('insertDeliverableVersion', [
+      uniqueId('ver'),
+      input.deliverable_id,
+      deliverableRecord.version,
+      deliverableRecord.content,
+      deliverableRecord.quality_score,
+      deliverableRecord.status,
+      deliverableRecord.submitted_by_type,
+      deliverableRecord.submitted_by_id,
+      deliverableRecord.revision_notes,
+      now  // created_at - use current timestamp
+    ]);
 
-  // Map identity owner_type to approved_by_type and get the approver's ID
-  let rejectedByType: 'founder' | 'council' | 'division_head';
-  let rejectedById: string;
-  if (identity.owner_type === 'founder') {
-    rejectedByType = 'founder';
-    rejectedById = identity.owner_id;
-  } else if (identity.owner_type === 'division') {
-    // Division owner rejecting - use division head's staff_id as the approver
-    rejectedByType = 'division_head';
-    const divisionHead = db.query('SELECT head_staff_id FROM divisions WHERE division_id = ?', [identity.owner_id])[0];
-    rejectedById = divisionHead?.head_staff_id ?? identity.owner_id;
-  } else if (identity.owner_type === 'staff') {
-    // Staff member rejecting
-    rejectedByType = 'division_head'; // Staff division heads are recorded as division_head type
-    rejectedById = identity.owner_id;
-  } else if (identity.owner_type === 'seat') {
-    rejectedByType = 'council';
-    rejectedById = identity.owner_id;
-  } else {
-    throw new Error('Invalid identity type for rejection');
-  }
-
-  // Update deliverable to rejected (all 20 parameters for updateDeliverable)
-  db.runPreparedStatement('updateDeliverable', [
-    deliverable[0].content,
-    'rejected',
-    deliverable[0].reviewed_by_type,
-    deliverable[0].reviewed_by_id,
-    deliverable[0].reviewed_at,
-    deliverable[0].version,
-    deliverable[0].quality_score,
-    deliverable[0].reviewer_type,
-    deliverable[0].reviewer_id,
-    now,  // approved_at (reuse for rejection timestamp)
-    rejectedByType,
-    rejectedById,
-    null, // founder_signature
-    null, // founder_signed_at
-    input.rejection_reason,
-    deliverable[0].file_references,
-    deliverable[0].task_relationships,
-    JSON.stringify(updatedAuditLog),
-    null, // execution_id
-    input.deliverable_id
-  ]);
-
-  // Update task status to cancelled since deliverable was rejected
-  db.db.prepare('UPDATE tasks SET status = ?, updated_at = ? WHERE task_id = ?').run(
-    'cancelled', now, taskRecord.task_id
-  );
-
-  // Create audit memory entry
-  const memoryId = uniqueId('mem');
-  createMemory(db, {
-    memory_id: memoryId,
-    owner_type: identity.owner_type as MemoryOwnerType,
-    owner_id: identity.owner_id,
-    category: 'task_history',
-    memory_type: 'deliverable_rejection',
-    title: `Deliverable Rejected: ${input.deliverable_id}`,
-    content: JSON.stringify({
-      action: 'reject_deliverable',
-      deliverable_id: input.deliverable_id,
-      task_id: deliverable[0].task_id,
+    // Preserve existing audit_log and append rejection entry
+    let existingAuditLog: any[] = [];
+    try {
+      existingAuditLog = JSON.parse(deliverableRecord.audit_log || '[]');
+    } catch {
+      existingAuditLog = [];
+    }
+    const newAuditEntry = {
+      action: 'rejection',
       rejected_by_type: identity.owner_type,
       rejected_by_id: identity.owner_id,
       rejection_reason: input.rejection_reason,
       rejected_at: now
-    }),
-    tags: ['task', 'deliverable', 'rejection', input.deliverable_id],
-    confidence: 1.0
-  });
-}
+    };
+    const updatedAuditLog = [...existingAuditLog, newAuditEntry];
 
+    // Map identity owner_type to approved_by_type and get the approver's ID
+    let rejectedByType: 'founder' | 'council' | 'division_head';
+    let rejectedById: string;
+    if (identity.owner_type === 'founder') {
+      rejectedByType = 'founder';
+      rejectedById = identity.owner_id;
+    } else if (identity.owner_type === 'division') {
+      // Division owner rejecting - use division head's staff_id as the approver
+      rejectedByType = 'division_head';
+      const divisionHead = db.query('SELECT head_staff_id FROM divisions WHERE division_id = ?', [identity.owner_id])[0];
+      rejectedById = divisionHead?.head_staff_id ?? identity.owner_id;
+    } else if (identity.owner_type === 'staff') {
+      // Staff member rejecting
+      rejectedByType = 'division_head'; // Staff division heads are recorded as division_head type
+      rejectedById = identity.owner_id;
+    } else if (identity.owner_type === 'seat') {
+      rejectedByType = 'council';
+      rejectedById = identity.owner_id;
+    } else {
+      throw new Error('Invalid identity type for rejection');
+    }
+
+    // Update deliverable to rejected (all 20 parameters for updateDeliverable)
+    db.runPreparedStatement('updateDeliverable', [
+      deliverableRecord.content,
+      'rejected',
+      deliverableRecord.reviewed_by_type,
+      deliverableRecord.reviewed_at,
+      deliverableRecord.version,
+      deliverableRecord.quality_score,
+      deliverableRecord.reviewer_type,
+      deliverableRecord.reviewer_id,
+      now,  // approved_at (reuse for rejection timestamp)
+      rejectedByType,
+      rejectedById,
+      null, // founder_signature
+      null, // founder_signed_at
+      input.rejection_reason,
+      deliverableRecord.file_references,
+      deliverableRecord.task_relationships,
+      JSON.stringify(updatedAuditLog),
+      null, // execution_id
+      input.deliverable_id
+    ]);
+
+    // Update task status to cancelled since deliverable was rejected
+    db.db.prepare('UPDATE tasks SET status = ?, updated_at = ? WHERE task_id = ?').run(
+      'cancelled', now, taskRecord.task_id
+    );
+
+    // Create audit memory entry
+    const memoryId = uniqueId('mem');
+    createMemory(db, {
+      memory_id: memoryId,
+      owner_type: identity.owner_type as MemoryOwnerType,
+      owner_id: identity.owner_id,
+      category: 'task_history',
+      memory_type: 'deliverable_rejection',
+      title: `Deliverable Rejected: ${input.deliverable_id}`,
+      content: JSON.stringify({
+        action: 'reject_deliverable',
+        deliverable_id: input.deliverable_id,
+        task_id: deliverableRecord.task_id,
+        rejected_by_type: identity.owner_type,
+        rejected_by_id: identity.owner_id,
+        rejection_reason: input.rejection_reason,
+        rejected_at: now
+      }),
+      tags: ['task', 'deliverable', 'rejection', input.deliverable_id],
+      confidence: 1.0
+    });
+
+    // Commit transaction
+    db.db.exec('COMMIT');
+  } catch (error) {
+    // Rollback on any error
+    db.db.exec('ROLLBACK');
+    throw error;
+  }
+}
 // Get deliverable version history
 export function getDeliverableHistory(
   db: DatabaseInstance,
@@ -1794,7 +1855,9 @@ export function getDeliverableHistory(
     throw new Error(`Deliverable '${deliverableId}' not found`);
   }
 
-  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverable[0].task_id]);
+  const deliverableRecord = deliverable[0] as any;
+
+  const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [deliverableRecord.task_id]);
   if (task.length === 0) {
     throw new Error('Associated task not found');
   }
@@ -1811,15 +1874,15 @@ export function getDeliverableHistory(
   // Also include current version
   const current = {
     version_id: 'current',
-    deliverable_id: deliverable[0].deliverable_id,
-    version_num: deliverable[0].version,
-    content: deliverable[0].content,
-    quality_score: deliverable[0].quality_score,
-    status: deliverable[0].status,
-    submitted_by_type: deliverable[0].submitted_by_type,
-    submitted_by_id: deliverable[0].submitted_by_id,
-    revision_notes: deliverable[0].revision_notes,
-    created_at: deliverable[0].created_at
+    deliverable_id: deliverableRecord.deliverable_id,
+    version_num: deliverableRecord.version,
+    content: deliverableRecord.content,
+    quality_score: deliverableRecord.quality_score,
+    status: deliverableRecord.status,
+    submitted_by_type: deliverableRecord.submitted_by_type,
+    submitted_by_id: deliverableRecord.submitted_by_id,
+    revision_notes: deliverableRecord.revision_notes,
+    created_at: deliverableRecord.created_at
   };
 
   return [...versions, current].sort((a, b) => a.version_num - b.version_num);

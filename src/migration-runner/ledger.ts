@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 export interface LedgerEntry {
   migration_id: string;

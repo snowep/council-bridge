@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'http://localhost:5173';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
 
 // Known single-user-mode endpoints that return 404 (not actual errors)
 // These are expected because features are not yet implemented in single-user mode
