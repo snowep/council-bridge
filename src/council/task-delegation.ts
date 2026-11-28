@@ -1023,7 +1023,7 @@ export function submitDeliverable(
   };
   const updatedAuditLog = [...existingAuditLog, newAuditEntry];
 
-  // Update existing deliverable from draft to submitted (25 parameters)
+  // Update existing deliverable from draft to submitted (28 parameters)
   db.runPreparedStatement('updateDeliverable', [
     deliverable.content,
     'submitted',
@@ -1049,6 +1049,9 @@ export function submitDeliverable(
     deliverable.task_relationships ?? '[]',
     JSON.stringify(updatedAuditLog),
     null, // execution_id
+    null, // designated_by_type
+    null, // designated_by_id
+    null, // designated_at
     input.deliverable_id
   ]);
 
@@ -1198,6 +1201,9 @@ export function assignReviewer(
     deliverableRecord.task_relationships,
     JSON.stringify(updatedAuditLog),
     null, // execution_id
+    null, // designated_by_type
+    null, // designated_by_id
+    null, // designated_at
     input.deliverable_id
   ]);
 
@@ -1301,6 +1307,9 @@ export function requestRevision(
       '[]', // task_relationships
       deliverableRecord.audit_log, // preserve existing audit_log
       null, // execution_id
+      null, // designated_by_type
+      null, // designated_by_id
+      null, // designated_at
       input.deliverable_id
     ]);
 
@@ -1435,6 +1444,9 @@ export function resubmitDeliverable(
     deliverableRecord.task_relationships,
     JSON.stringify(updatedAuditLog),
     null, // execution_id
+    null, // designated_by_type
+    null, // designated_by_id
+    null, // designated_at
     input.deliverable_id
   ]);
 
@@ -1647,6 +1659,9 @@ export function approveDeliverable(
       deliverableRecord.task_relationships,
       JSON.stringify(updatedAuditLog),
       null, // execution_id
+      null, // designated_by_type
+      null, // designated_by_id
+      null, // designated_at
       input.deliverable_id
     ]);
 
@@ -1808,7 +1823,7 @@ export function rejectDeliverable(
       throw new Error('Invalid identity type for rejection');
     }
 
-    // Update deliverable to rejected (25 parameters)
+    // Update deliverable to rejected (28 parameters)
     db.runPreparedStatement('updateDeliverable', [
       deliverableRecord.content,
       'rejected',
@@ -1834,6 +1849,9 @@ export function rejectDeliverable(
       deliverableRecord.task_relationships,
       JSON.stringify(updatedAuditLog),
       null, // execution_id
+      null, // designated_by_type
+      null, // designated_by_id
+      null, // designated_at
       input.deliverable_id
     ]);
 

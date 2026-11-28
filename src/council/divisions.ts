@@ -575,11 +575,11 @@ export function updateDeliverable(
   const columns = db.query('PRAGMA table_info(deliverables)') as Array<{ name: string }>;
   const hasExtendedFields = ['file_references', 'task_relationships', 'audit_log', 'rejected_at', 'rejected_by_type', 'rejected_by_id',
     'submitted_by_type', 'submitted_by_id', 'reviewer_type', 'reviewer_id', 'approved_at', 'approved_by_type', 'approved_by_id',
-    'founder_signature', 'founder_signed_at', 'revision_notes']
+    'founder_signature', 'founder_signed_at', 'revision_notes', 'designated_by_type', 'designated_by_id', 'designated_at']
     .every((name) => columns.some((column) => column.name === name));
   if (hasExtendedFields) {
     db.db.prepare(`
-      UPDATE deliverables SET content = ?, status = ?, submitted_by_type = ?, submitted_by_id = ?, reviewed_by_type = ?, reviewed_by_id = ?, reviewed_at = ?, rejected_at = ?, rejected_by_type = ?, rejected_by_id = ?, version = ?, quality_score = ?, reviewer_type = ?, reviewer_id = ?, approved_at = ?, approved_by_type = ?, approved_by_id = ?, founder_signature = ?, founder_signed_at = ?, revision_notes = ?, file_references = ?, task_relationships = ?, audit_log = ?, execution_id = ?, updated_at = datetime('now')
+      UPDATE deliverables SET content = ?, status = ?, submitted_by_type = ?, submitted_by_id = ?, reviewed_by_type = ?, reviewed_by_id = ?, reviewed_at = ?, rejected_at = ?, rejected_by_type = ?, rejected_by_id = ?, version = ?, quality_score = ?, reviewer_type = ?, reviewer_id = ?, approved_at = ?, approved_by_type = ?, approved_by_id = ?, founder_signature = ?, founder_signed_at = ?, revision_notes = ?, file_references = ?, task_relationships = ?, audit_log = ?, execution_id = ?, designated_by_type = ?, designated_by_id = ?, designated_at = ?, updated_at = datetime('now')
       WHERE deliverable_id = ?
     `).run(
       updates.content ?? existing.content,
@@ -606,6 +606,9 @@ export function updateDeliverable(
       updates.task_relationships ?? JSON.stringify(JSON.parse(existing.task_relationships ?? '[]')),
       updates.audit_log ?? JSON.stringify(JSON.parse(existing.audit_log ?? '[]')),
       updates.execution_id ?? existing.execution_id,
+      updates.designated_by_type ?? existing.designated_by_type ?? null,
+      updates.designated_by_id ?? existing.designated_by_id ?? null,
+      updates.designated_at ?? existing.designated_at ?? null,
       deliverableId
     );
   } else {

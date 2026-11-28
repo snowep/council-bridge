@@ -253,6 +253,9 @@ export const UpdateDeliverableInputSchema = z.object({
   task_relationships: z.array(z.string()).optional(),
   audit_log: z.array(z.string()).optional(),
   execution_id: z.string().optional(),
+  designated_by_type: z.enum(['founder', 'council', 'division_head']).optional(),
+  designated_by_id: z.string().optional(),
+  designated_at: z.string().optional(),
 });
 export type UpdateDeliverableInput = z.infer<typeof UpdateDeliverableInputSchema>;
 
