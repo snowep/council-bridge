@@ -573,42 +573,60 @@ export function updateDeliverable(
 
   const now = new Date().toISOString();
   const columns = db.query('PRAGMA table_info(deliverables)') as Array<{ name: string }>;
-  const hasExtendedFields = ['file_references', 'task_relationships', 'audit_log', 'designated_by_type', 'designated_by_id', 'designated_at', 'updated_at',
-    'reviewer_type', 'reviewer_id', 'approved_at', 'approved_by_type', 'approved_by_id', 'founder_signature', 'founder_signed_at', 'revision_notes']
+  const hasExtendedFields = ['file_references', 'task_relationships', 'audit_log', 'rejected_at', 'rejected_by_type', 'rejected_by_id',
+    'submitted_by_type', 'submitted_by_id', 'reviewer_type', 'reviewer_id', 'approved_at', 'approved_by_type', 'approved_by_id',
+    'founder_signature', 'founder_signed_at', 'revision_notes']
     .every((name) => columns.some((column) => column.name === name));
   if (hasExtendedFields) {
     db.db.prepare(`
-      UPDATE deliverables SET content = ?, status = ?, reviewed_by_type = ?, reviewed_by_id = ?, reviewed_at = ?, updated_at = ?, file_references = ?, task_relationships = ?, audit_log = ?, designated_by_type = ?, designated_by_id = ?, designated_at = ?
+      UPDATE deliverables SET content = ?, status = ?, submitted_by_type = ?, submitted_by_id = ?, reviewed_by_type = ?, reviewed_by_id = ?, reviewed_at = ?, rejected_at = ?, rejected_by_type = ?, rejected_by_id = ?, version = ?, quality_score = ?, reviewer_type = ?, reviewer_id = ?, approved_at = ?, approved_by_type = ?, approved_by_id = ?, founder_signature = ?, founder_signed_at = ?, revision_notes = ?, file_references = ?, task_relationships = ?, audit_log = ?, execution_id = ?, updated_at = datetime('now')
       WHERE deliverable_id = ?
     `).run(
       updates.content ?? existing.content,
       updates.status ?? existing.status,
+      updates.submitted_by_type ?? existing.submitted_by_type,
+      updates.submitted_by_id ?? existing.submitted_by_id,
       updates.reviewed_by_type ?? existing.reviewed_by_type,
       updates.reviewed_by_id ?? existing.reviewed_by_id,
-      updates.reviewed_by_id ? now : existing.reviewed_at ?? null,
-      now,
-      JSON.stringify(updates.file_references ?? JSON.parse(existing.file_references)),
-      JSON.stringify(updates.task_relationships ?? JSON.parse(existing.task_relationships)),
-      JSON.stringify(updates.audit_log ?? JSON.parse(existing.audit_log)),
-      updates.designated_by_type ?? existing.designated_by_type ?? null,
-      updates.designated_by_id ?? existing.designated_by_id ?? null,
-      updates.designated_at ?? existing.designated_at ?? null,
+      updates.reviewed_at ? now : existing.reviewed_at ?? null,
+      updates.rejected_at ?? existing.rejected_at,
+      updates.rejected_by_type ?? existing.rejected_by_type,
+      updates.rejected_by_id ?? existing.rejected_by_id,
+      updates.version ?? existing.version,
+      updates.quality_score ?? existing.quality_score,
+      updates.reviewer_type ?? existing.reviewer_type,
+      updates.reviewer_id ?? existing.reviewer_id,
+      updates.approved_at ? now : existing.approved_at ?? null,
+      updates.approved_by_type ?? existing.approved_by_type,
+      updates.approved_by_id ?? existing.approved_by_id,
+      updates.founder_signature ?? existing.founder_signature,
+      updates.founder_signed_at ?? existing.founder_signed_at,
+      updates.revision_notes ?? existing.revision_notes,
+      updates.file_references ?? JSON.stringify(JSON.parse(existing.file_references ?? '[]')),
+      updates.task_relationships ?? JSON.stringify(JSON.parse(existing.task_relationships ?? '[]')),
+      updates.audit_log ?? JSON.stringify(JSON.parse(existing.audit_log ?? '[]')),
+      updates.execution_id ?? existing.execution_id,
       deliverableId
     );
   } else {
     // Legacy database without extended columns - update only basic columns
-    if (updates.file_references || updates.task_relationships || updates.audit_log || updates.designated_by_type || updates.designated_by_id || updates.designated_at) {
+    if (updates.file_references || updates.task_relationships || updates.audit_log || updates.rejected_at || updates.rejected_by_type || updates.rejected_by_id) {
       throw new Error('Deliverable extension fields require migration 004/014');
     }
     // Direct SQL update for legacy databases - only update basic columns that exist
     db.db.prepare(`
-      UPDATE deliverables SET content = ?, status = ?, reviewed_by_type = ?, reviewed_by_id = ?, reviewed_at = ?, updated_at = datetime('now') WHERE deliverable_id = ?
+      UPDATE deliverables SET content = ?, status = ?, submitted_by_type = ?, submitted_by_id = ?, reviewed_by_type = ?, reviewed_by_id = ?, reviewed_at = ?, rejected_at = ?, rejected_by_type = ?, rejected_by_id = ?, updated_at = datetime('now') WHERE deliverable_id = ?
     `).run(
       updates.content ?? existing.content,
       updates.status ?? existing.status,
+      updates.submitted_by_type ?? existing.submitted_by_type,
+      updates.submitted_by_id ?? existing.submitted_by_id,
       updates.reviewed_by_type ?? existing.reviewed_by_type,
       updates.reviewed_by_id ?? existing.reviewed_by_id,
-      existing.reviewed_at ? now : existing.reviewed_at ?? null,
+      updates.reviewed_at ? now : existing.reviewed_at ?? null,
+      updates.rejected_at ?? existing.rejected_at,
+      updates.rejected_by_type ?? existing.rejected_by_type,
+      updates.rejected_by_id ?? existing.rejected_by_id,
       deliverableId
     );
   }

@@ -1023,13 +1023,18 @@ export function submitDeliverable(
   };
   const updatedAuditLog = [...existingAuditLog, newAuditEntry];
 
-  // Update existing deliverable from draft to submitted (all 20 parameters)
+  // Update existing deliverable from draft to submitted (25 parameters)
   db.runPreparedStatement('updateDeliverable', [
     deliverable.content,
     'submitted',
+    identity.owner_type,           // submitted_by_type
+    identity.owner_id,             // submitted_by_id
     null, // reviewed_by_type
     null, // reviewed_by_id
     null, // reviewed_at
+    null, // rejected_at
+    null, // rejected_by_type
+    null, // rejected_by_id
     1,    // version
     input.quality_score ?? deliverable.quality_score ?? null,
     null, // reviewer_type
@@ -1171,9 +1176,14 @@ export function assignReviewer(
   db.runPreparedStatement('updateDeliverable', [
     deliverableRecord.content,
     deliverableRecord.status,
+    deliverableRecord.submitted_by_type,
+    deliverableRecord.submitted_by_id,
     deliverableRecord.reviewed_by_type,
     deliverableRecord.reviewed_by_id,
     deliverableRecord.reviewed_at,
+    null, // rejected_at
+    null, // rejected_by_type
+    null, // rejected_by_id
     deliverableRecord.version,
     deliverableRecord.quality_score,
     input.reviewer_type,
@@ -1269,9 +1279,14 @@ export function requestRevision(
     db.runPreparedStatement('updateDeliverable', [
       deliverableRecord.content,
       'revision_requested',
+      deliverableRecord.submitted_by_type,
+      deliverableRecord.submitted_by_id,
       deliverableRecord.reviewed_by_type,
       deliverableRecord.reviewed_by_id,
       deliverableRecord.reviewed_at,
+      null, // rejected_at
+      null, // rejected_by_type
+      null, // rejected_by_id
       deliverableRecord.version,
       deliverableRecord.quality_score,
       deliverableRecord.reviewer_type,
@@ -1398,9 +1413,14 @@ export function resubmitDeliverable(
   db.runPreparedStatement('updateDeliverable', [
     input.content,
     'submitted',
+    identity.owner_type,           // submitted_by_type
+    identity.owner_id,             // submitted_by_id
     null, // reviewed_by_type
     null, // reviewed_by_id
     null, // reviewed_at
+    null, // rejected_at
+    null, // rejected_by_type
+    null, // rejected_by_id
     newVersion,
     input.quality_score ?? null,
     deliverableRecord.reviewer_type,
@@ -1605,9 +1625,14 @@ export function approveDeliverable(
     db.runPreparedStatement('updateDeliverable', [
       deliverableRecord.content,
       'accepted',
-      deliverableRecord.reviewer_type,
-      deliverableRecord.reviewer_id,
+      deliverableRecord.submitted_by_type,
+      deliverableRecord.submitted_by_id,
+      deliverableRecord.reviewed_by_type,
+      deliverableRecord.reviewed_by_id,
       deliverableRecord.reviewed_at,
+      null, // rejected_at
+      null, // rejected_by_type
+      null, // rejected_by_id
       deliverableRecord.version,
       input.quality_score ?? deliverableRecord.quality_score,
       deliverableRecord.reviewer_type,
@@ -1783,22 +1808,28 @@ export function rejectDeliverable(
       throw new Error('Invalid identity type for rejection');
     }
 
-    // Update deliverable to rejected (all 20 parameters for updateDeliverable)
+    // Update deliverable to rejected (25 parameters)
     db.runPreparedStatement('updateDeliverable', [
       deliverableRecord.content,
       'rejected',
+      deliverableRecord.submitted_by_type,
+      deliverableRecord.submitted_by_id,
       deliverableRecord.reviewed_by_type,
+      deliverableRecord.reviewed_by_id,
       deliverableRecord.reviewed_at,
+      now,  // rejected_at
+      rejectedByType,  // rejected_by_type
+      rejectedById,    // rejected_by_id
       deliverableRecord.version,
       deliverableRecord.quality_score,
       deliverableRecord.reviewer_type,
       deliverableRecord.reviewer_id,
-      now,  // approved_at (reuse for rejection timestamp)
-      rejectedByType,
-      rejectedById,
+      null, // approved_at
+      null, // approved_by_type
+      null, // approved_by_id
       null, // founder_signature
       null, // founder_signed_at
-      input.rejection_reason,
+      input.rejection_reason,  // revision_notes
       deliverableRecord.file_references,
       deliverableRecord.task_relationships,
       JSON.stringify(updatedAuditLog),
