@@ -7,49 +7,228 @@ import {
   Button,
   IconButton,
   Tooltip,
-  Card,
-  CardContent,
-  Divider,
-  Tabs,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   CircularProgress,
+  Avatar,
 } from '@mui/material';
 import {
-  AccountBalanceOutlined,
-  PersonOutlined,
-  MemoryOutlined,
-  DescriptionOutlined,
-  GavelOutlined,
-  HowToVoteOutlined,
   RefreshOutlined,
 } from '@mui/icons-material';
 import { apiClient } from '@shared/api/client';
-import type { CouncilSeat, Persona, RuntimePersonaAssignment, Constitution, ApprovalRequest } from '@shared/types/api';
-import { TabPanel } from '@shared/components/TabPanel';
+import type { CouncilSeat, Persona, RuntimePersonaAssignment } from '@shared/types/api';
 
-const statusChipColors: Record<string, 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'> = {
-  permanent: 'primary',
-  replaceable: 'info',
-  vacant: 'default',
-  candidate: 'warning',
-  approved: 'success',
+// Calculate position on a circle for seats
+const getSeatPosition = (index: number, total: number, radius: number, centerX: number, centerY: number) => {
+  const angle = (Math.PI * 2 * index) / total - Math.PI / 2;
+  const x = centerX + radius * Math.cos(angle);
+  const y = centerY + radius * Math.sin(angle);
+  return { x, y };
 };
 
-const getStatusLabel = (status: string) => {
-  const labels: Record<string, string> = {
-    permanent: 'Permanent',
-    replaceable: 'Replaceable',
-    vacant: 'Vacant',
-    candidate: 'Candidate',
-    approved: 'Approved',
-  };
-  return labels[status] || status;
+// Seat card component for the circular chamber
+interface SeatCardProps {
+  seat: CouncilSeat;
+  runtimeAssignment: RuntimePersonaAssignment | null;
+  isFounder: boolean;
+}
+
+const SeatCard: React.FC<SeatCardProps> = ({ seat, runtimeAssignment, isFounder }) => {
+  const runtimeIcon = runtimeAssignment?.runtime === 'claude' ? '🤖' : '⚙️';
+
+  return (
+    <Tooltip title={seat.name}>
+      <Box
+        sx={{
+          position: 'absolute',
+          transform: 'translate(-50%, -50%)',
+          textAlign: 'center',
+          cursor: 'pointer',
+          '&:hover .seat-glow': { opacity: 1 },
+        }}
+      >
+        <Box
+          sx={{
+            width: 90,
+            height: 90,
+            borderRadius: '50%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: isFounder
+              ? 'linear-gradient(135deg, #9c27b0 0%, #7b1fa2 100%)'
+              : seat.status === 'vacant'
+                ? 'linear-gradient(135deg, #616161 0%, #424242 100%)'
+                : seat.status === 'replaceable'
+                  ? 'linear-gradient(135deg, #0288d1 0%, #0062cc 100%)'
+                  : 'linear-gradient(135deg, #4caf50 0%, #388e3c 100%)',
+            color: 'white',
+            transition: 'all 0.3s ease',
+            boxShadow: isFounder
+              ? '0 8px 32px rgba(156, 39, 173, 0.4)'
+              : seat.status === 'vacant'
+                ? '0 4px 16px rgba(96, 96, 96, 0.3)'
+                : '0 4px 16px rgba(2, 136, 209, 0.3)',
+          }}
+          className="seat-glow"
+        >
+          <Avatar
+            sx={{
+              width: 36,
+              height: 36,
+              mb: 0.5,
+              bgcolor: 'rgba(255, 255, 255, 0.2)',
+              fontSize: '1rem',
+              fontWeight: 'bold',
+            }}
+          >
+            {seat.name.charAt(0).toUpperCase()}
+          </Avatar>
+          <Typography
+            variant="caption"
+            sx={{
+              fontWeight: 600,
+              mb: 0.5,
+              lineHeight: 1,
+              px: 0.5,
+              wordBreak: 'break-word',
+              fontSize: '0.65rem',
+            }}
+          >
+            {seat.name.length > 6 ? seat.name.slice(0, 6) + '…' : seat.name}
+          </Typography>
+          <Box sx={{ fontSize: '0.75rem' }}>{runtimeIcon}</Box>
+        </Box>
+      </Box>
+    </Tooltip>
+  );
+};
+
+// Circular Council Chamber Component
+interface CouncilChamberProps {
+  seats: CouncilSeat[];
+  personas: Persona[];
+  runtimeAssignments: RuntimePersonaAssignment[];
+}
+
+const CouncilChamber: React.FC<CouncilChamberProps> = ({ seats, personas, runtimeAssignments }) => {
+  const centerX = 200;
+  const centerY = 200;
+  const outerRadius = 130;
+  const innerRadius = 65;
+
+  // Calculate positions for all 11 seats
+  const seatPositions: { seat: CouncilSeat; x: number; y: number; isFounder: boolean }[] = [];
+
+  // First 4 positions at top for Founder seats
+  const founderSeats = seats.filter(s => s.is_founder);
+  const regularSeats = seats.filter(s => !s.is_founder);
+
+  founderSeats.forEach((seat, i) => {
+    const slotIndex = i % 4;
+    const pos = getSeatPosition(slotIndex, 11, outerRadius, centerX, centerY);
+    seatPositions.push({ seat, x: pos.x, y: pos.y, isFounder: true });
+  });
+
+  // Remaining seats for regular members
+  regularSeats.forEach((seat, i) => {
+    const slotIndex = (4 + i) % 11;
+    const pos = getSeatPosition(slotIndex, 11, outerRadius, centerX, centerY);
+    seatPositions.push({ seat, x: pos.x, y: pos.y, isFounder: false });
+  });
+
+  // Ensure exactly 11 seats are displayed
+  const displaySeats = seatPositions.slice(0, 11);
+
+  return (
+    <Box
+      sx={{
+        position: 'relative',
+        width: 420,
+        height: 420,
+        margin: '0 auto',
+        borderRadius: '50%',
+        background: 'radial-gradient(circle at center, #1e1e1e 0%, #121212 100%)',
+        border: '2px solid rgba(255, 255, 255, 0.1)',
+        boxShadow: '0 0 40px rgba(0, 0, 0, 0.5)',
+        overflow: 'visible',
+      }}
+    >
+      {/* Inner discussion area */}
+      <Box
+        sx={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: innerRadius * 2,
+          height: innerRadius * 2,
+          borderRadius: '50%',
+          background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: 'inset 0 0 30px rgba(0, 0, 0, 0.6)',
+          border: '1px solid rgba(255, 255, 255, 0.05)',
+        }}
+      >
+        <Box sx={{ textAlign: 'center' }}>
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 700,
+              color: 'rgba(255, 255, 255, 0.9)',
+              mb: 0.5,
+            }}
+          >
+            Council Chamber
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{ color: 'rgba(255, 255, 255, 0.5)' }}
+          >
+            Central Table
+          </Typography>
+        </Box>
+      </Box>
+
+      {/* Seat cards arranged in circle */}
+      {displaySeats.map(({ seat, isFounder }) => {
+        const runtimeAssignment = runtimeAssignments.find(
+          a => {
+            const persona = personas.find(p => p.seat_id === seat.seat_id);
+            return persona?.persona_id === a.persona_id;
+          }
+        ) ?? null;
+
+        return (
+          <SeatCard
+            key={seat.seat_id}
+            seat={seat}
+            runtimeAssignment={runtimeAssignment}
+            isFounder={isFounder}
+          />
+        );
+      })}
+
+      {/* Status legend */}
+      <Box
+        sx={{
+          position: 'absolute',
+          bottom: 16,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          display: 'flex',
+          gap: 1.5,
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+        }}
+      >
+        <Chip label="Founder" size="small" color="secondary" variant="outlined" />
+        <Chip label="Active" size="small" color="success" variant="outlined" />
+        <Chip label="Vacant" size="small" color="default" variant="outlined" />
+      </Box>
+    </Box>
+  );
 };
 
 interface SectionState<T> {
@@ -59,17 +238,9 @@ interface SectionState<T> {
 }
 
 const CouncilPage: React.FC = () => {
-  const [value, setValue] = useState(0);
-
-  const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
-    setValue(newValue);
-  };
-
   const [seats, setSeats] = useState<SectionState<CouncilSeat[]>>({ data: [], loading: true, error: null });
   const [personas, setPersonas] = useState<SectionState<Persona[]>>({ data: [], loading: true, error: null });
   const [runtimeAssignments, setRuntimeAssignments] = useState<SectionState<RuntimePersonaAssignment[]>>({ data: [], loading: true, error: null });
-  const [constitution, setConstitution] = useState<SectionState<Constitution | null>>({ data: null, loading: true, error: null });
-  const [approvals, setApprovals] = useState<SectionState<ApprovalRequest[]>>({ data: [], loading: true, error: null });
 
   const fetchSeats = useCallback(async () => {
     setSeats(prev => ({ ...prev, loading: true, error: null }));
@@ -104,87 +275,44 @@ const CouncilPage: React.FC = () => {
     }
   }, []);
 
-  const fetchConstitution = useCallback(async () => {
-    setConstitution(prev => ({ ...prev, loading: true, error: null }));
-    try {
-      const response = await apiClient.get<{ data: Constitution }>('/api/council/constitution');
-      setConstitution({ data: response.data, loading: false, error: null });
-    } catch (err) {
-      // Constitution 404 is expected when not yet active - show empty state
-      const errorAny = err as any;
-      const statusCode = errorAny?.response?.status;
-      if (statusCode === 404 || errorAny?.code === 'NOT_FOUND') {
-        setConstitution({ data: null, loading: false, error: null });
-      } else {
-        const message = err instanceof Error ? err.message : 'Failed to fetch constitution';
-        setConstitution(prev => ({ ...prev, loading: false, error: message }));
-      }
-    }
-  }, []);
-
-  const fetchApprovals = useCallback(async () => {
-    setApprovals(prev => ({ ...prev, loading: true, error: null }));
-    try {
-      const response = await apiClient.get<{ data: ApprovalRequest[]; limit: number; offset: number }>('/api/approvals');
-      setApprovals({ data: Array.isArray(response.data) ? response.data : [], loading: false, error: null });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch approvals';
-      setApprovals(prev => ({ ...prev, loading: false, error: message }));
-    }
-  }, []);
-
   const handleRefresh = useCallback(() => {
     fetchSeats();
     fetchPersonas();
     fetchRuntimeAssignments();
-    fetchConstitution();
-    fetchApprovals();
-  }, [fetchSeats, fetchPersonas, fetchRuntimeAssignments, fetchConstitution, fetchApprovals]);
+  }, [fetchSeats, fetchPersonas, fetchRuntimeAssignments]);
 
   useEffect(() => {
     fetchSeats();
     fetchPersonas();
     fetchRuntimeAssignments();
-    fetchConstitution();
-    fetchApprovals();
-  }, [fetchSeats, fetchPersonas, fetchRuntimeAssignments, fetchConstitution, fetchApprovals]);
+  }, [fetchSeats, fetchPersonas, fetchRuntimeAssignments]);
 
-  const getPersonaForSeat = (seatId: string) => {
-    return personas.data.find(p => p.seat_id === seatId);
-  };
-
-  const getRuntimeForPersona = (personaId: string) => {
-    return runtimeAssignments.data.find(a => a.persona_id === personaId);
-  };
-
-  const anyLoading = seats.loading || personas.loading || runtimeAssignments.loading || constitution.loading || approvals.loading;
+  const anyLoading = seats.loading || personas.loading || runtimeAssignments.loading;
 
   return (
-    <Box sx={{ width: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700 }}>
-          Council Membership
-        </Typography>
-        <Tooltip title="Refresh council data">
-          <IconButton onClick={handleRefresh} disabled={anyLoading} aria-label="Refresh">
-            <RefreshOutlined />
-          </IconButton>
-        </Tooltip>
-      </Box>
+    <Box sx={{ width: '100%', display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
+      {/* Main Council Chamber */}
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: { xs: '100%', md: 600 },
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          p: 2,
+        }}
+      >
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, width: '100%' }}>
+          <Typography variant="h4" sx={{ fontWeight: 700 }}>
+            Council Chamber
+          </Typography>
+          <Tooltip title="Refresh council data">
+            <IconButton onClick={handleRefresh} disabled={anyLoading} aria-label="Refresh">
+              <RefreshOutlined />
+            </IconButton>
+          </Tooltip>
+        </Box>
 
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
-        <Tabs value={value} onChange={handleChange} aria-label="council tabs" variant="scrollable" scrollButtons="auto" sx={{ minWidth: '100%' }}>
-          <Tab id="council-tab-0" label="Seats" icon={<AccountBalanceOutlined />} aria-controls="council-tabpanel-0" />
-          <Tab id="council-tab-1" label="Personas" icon={<PersonOutlined />} aria-controls="council-tabpanel-1" />
-          <Tab id="council-tab-2" label="Runtime Assignments" icon={<MemoryOutlined />} aria-controls="council-tabpanel-2" />
-          <Tab id="council-tab-3" label="Constitution" icon={<DescriptionOutlined />} aria-controls="council-tabpanel-3" />
-          <Tab id="council-tab-4" label="Approvals" icon={<GavelOutlined />} aria-controls="council-tabpanel-4" />
-          <Tab id="council-tab-5" label="Voting" icon={<HowToVoteOutlined />} aria-controls="council-tabpanel-5" />
-        </Tabs>
-      </Box>
-
-      {/* Seats Tab */}
-      <TabPanel value={value} index={0}>
         {seats.loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress size={24} />
@@ -201,391 +329,42 @@ const CouncilPage: React.FC = () => {
             No council seats found
           </Typography>
         ) : (
-          <TableContainer>
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Seat ID</TableCell>
-                  <TableCell>Name</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Type</TableCell>
-                  <TableCell>Founder</TableCell>
-                  <TableCell>Persona</TableCell>
-                  <TableCell>Runtime</TableCell>
-                  <TableCell>Created</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {seats.data.map((seat) => {
-                  const persona = getPersonaForSeat(seat.seat_id);
-                  const runtimeAssignment = persona ? getRuntimeForPersona(persona.persona_id) : null;
-
-                  return (
-                    <TableRow key={seat.seat_id} hover>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>
-                        {seat.seat_id}
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: 500 }}>{seat.name}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={getStatusLabel(seat.status)}
-                          size="small"
-                          color={statusChipColors[seat.status]}
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={seat.is_founder ? 'Founder' : 'Regular'}
-                          size="small"
-                          color={seat.is_founder ? 'secondary' : 'default'}
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {seat.is_founder ? (
-                          <Chip label="Yes" size="small" color="success" icon={<AccountBalanceOutlined fontSize="small" />} />
-                        ) : (
-                          <Chip label="No" size="small" color="default" />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {persona ? (
-                          <Typography variant="body2">{persona.name}</Typography>
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">Unassigned</Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {runtimeAssignment ? (
-                          <Chip
-                            label={runtimeAssignment.runtime.toUpperCase()}
-                            size="small"
-                            color={runtimeAssignment.runtime === 'claude' ? 'primary' : 'secondary'}
-                            variant="outlined"
-                          />
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">—</Typography>
-                        )}
-                      </TableCell>
-                      <TableCell sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                        {new Date(seat.created_at).toLocaleDateString()}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <CouncilChamber
+            seats={seats.data}
+            personas={personas.data}
+            runtimeAssignments={runtimeAssignments.data}
+          />
         )}
-      </TabPanel>
+      </Box>
 
-      {/* Personas Tab */}
-      <TabPanel value={value} index={1}>
-        {personas.loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress size={24} />
-          </Box>
-        ) : personas.error ? (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            Failed to load personas: {personas.error}
-            <Button size="small" startIcon={<RefreshOutlined />} onClick={fetchPersonas} sx={{ ml: 2 }}>
-              Retry
-            </Button>
-          </Alert>
-        ) : personas.data.length === 0 ? (
-          <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-            No personas found
+      {/* Reserved Side Panel for Council Conversation */}
+      <Box
+        sx={{
+          width: { xs: '100%', md: 400 },
+          minWidth: 300,
+          borderLeft: { md: '1px solid' },
+          borderColor: 'divider',
+          borderLeftColor: { md: 'divider' },
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Typography variant="h6" sx={{ fontWeight: 600 }}>
+            Council Chat
           </Typography>
-        ) : (
-          <TableContainer>
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Persona ID</TableCell>
-                  <TableCell>Name</TableCell>
-                  <TableCell>Seat</TableCell>
-                  <TableCell>Traits</TableCell>
-                  <TableCell>Runtime</TableCell>
-                  <TableCell>Created</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {personas.data.map((persona) => {
-                  const seat = seats.data.find(s => s.seat_id === persona.seat_id);
-                  const runtimeAssignment = getRuntimeForPersona(persona.persona_id);
-
-                  return (
-                    <TableRow key={persona.persona_id} hover>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>
-                        {persona.persona_id}
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: 500 }}>{persona.name}</TableCell>
-                      <TableCell>
-                        {seat ? (
-                          <Chip label={seat.name} size="small" variant="outlined" />
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">Unassigned</Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {persona.traits || '—'}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        {runtimeAssignment ? (
-                          <Chip
-                            label={runtimeAssignment.runtime.toUpperCase()}
-                            size="small"
-                            color={runtimeAssignment.runtime === 'claude' ? 'primary' : 'secondary'}
-                            variant="outlined"
-                          />
-                        ) : (
-                          <Typography variant="body2" color="text.secondary">Unassigned</Typography>
-                        )}
-                      </TableCell>
-                      <TableCell sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                        {new Date(persona.created_at).toLocaleDateString()}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </TabPanel>
-
-      {/* Runtime Assignments Tab */}
-      <TabPanel value={value} index={2}>
-        {runtimeAssignments.loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress size={24} />
-          </Box>
-        ) : runtimeAssignments.error ? (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            Failed to load runtime assignments: {runtimeAssignments.error}
-            <Button size="small" startIcon={<RefreshOutlined />} onClick={fetchRuntimeAssignments} sx={{ ml: 2 }}>
-              Retry
-            </Button>
-          </Alert>
-        ) : runtimeAssignments.data.length === 0 ? (
-          <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-            No runtime assignments found
+        </Box>
+        <Box sx={{ flex: 1, p: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+            Conversation interface reservation
           </Typography>
-        ) : (
-          <Box>
-            <Typography variant="h6" gutterBottom>Claude Runtime</Typography>
-            <TableContainer>
-              <Table stickyHeader>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Persona</TableCell>
-                    <TableCell>Persona ID</TableCell>
-                    <TableCell>Seat</TableCell>
-                    <TableCell>Seat Type</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {runtimeAssignments.data
-                    .filter(a => a.runtime === 'claude')
-                    .map((assignment) => {
-                      const persona = personas.data.find(p => p.persona_id === assignment.persona_id);
-                      const seat = persona ? seats.data.find(s => s.seat_id === persona.seat_id) : null;
-
-                      return (
-                        <TableRow key={assignment.persona_id} hover>
-                          <TableCell sx={{ fontWeight: 500 }}>{persona?.name || 'Unknown'}</TableCell>
-                          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>{assignment.persona_id}</TableCell>
-                          <TableCell>{seat?.name || 'Unassigned'}</TableCell>
-                          <TableCell>
-                            {seat ? (
-                              <Chip
-                                label={getStatusLabel(seat.status)}
-                                size="small"
-                                color={statusChipColors[seat.status]}
-                                variant="outlined"
-                              />
-                            ) : (
-                              <Typography variant="body2" color="text.secondary">—</Typography>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                </TableBody>
-              </Table>
-            </TableContainer>
-
-            <Divider sx={{ my: 3 }} />
-
-            <Typography variant="h6" gutterBottom>Hermes Runtime</Typography>
-            <TableContainer>
-              <Table stickyHeader>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Persona</TableCell>
-                    <TableCell>Persona ID</TableCell>
-                    <TableCell>Seat</TableCell>
-                    <TableCell>Seat Type</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {runtimeAssignments.data
-                    .filter(a => a.runtime === 'hermes')
-                    .map((assignment) => {
-                      const persona = personas.data.find(p => p.persona_id === assignment.persona_id);
-                      const seat = persona ? seats.data.find(s => s.seat_id === persona.seat_id) : null;
-
-                      return (
-                        <TableRow key={assignment.persona_id} hover>
-                          <TableCell sx={{ fontWeight: 500 }}>{persona?.name || 'Unknown'}</TableCell>
-                          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>{assignment.persona_id}</TableCell>
-                          <TableCell>{seat?.name || 'Unassigned'}</TableCell>
-                          <TableCell>
-                            {seat ? (
-                              <Chip
-                                label={getStatusLabel(seat.status)}
-                                size="small"
-                                color={statusChipColors[seat.status]}
-                                variant="outlined"
-                              />
-                            ) : (
-                              <Typography variant="body2" color="text.secondary">—</Typography>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+          <Box sx={{ mt: 2, p: 2, textAlign: 'center' }}>
+            <Typography variant="caption" color="text.secondary">
+              Reserved for future council conversation interface
+            </Typography>
           </Box>
-        )}
-      </TabPanel>
-
-      {/* Constitution Tab */}
-      <TabPanel value={value} index={3}>
-        {constitution.loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress size={24} />
-          </Box>
-        ) : constitution.error ? (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            Failed to load constitution: {constitution.error}
-            <Button size="small" startIcon={<RefreshOutlined />} onClick={fetchConstitution} sx={{ ml: 2 }}>
-              Retry
-            </Button>
-          </Alert>
-        ) : constitution.data ? (
-          <Card sx={{ maxWidth: 800, mx: 'auto' }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2, flexWrap: 'wrap', gap: 2 }}>
-                <Box>
-                  <Typography variant="h5" gutterBottom>Constitution</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Version: {constitution.data.version} • Status: {constitution.data.status}
-                  </Typography>
-                </Box>
-                <Chip
-                  label={constitution.data.status}
-                  color={
-                    constitution.data.status === 'active' ? 'success' :
-                    constitution.data.status === 'draft' ? 'warning' : 'default'
-                  }
-                  size="small"
-                />
-              </Box>
-
-              <Divider sx={{ mb: 2 }} />
-
-              <Box sx={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.875rem', lineHeight: 1.6 }}>
-                {constitution.data.content}
-              </Box>
-
-              <Divider sx={{ my: 2 }} />
-
-              <Typography variant="caption" color="text.secondary">
-                Created: {new Date(constitution.data.created_at).toLocaleString()} • Updated: {new Date(constitution.data.updated_at).toLocaleString()} • ID: {constitution.data.constitution_id}
-              </Typography>
-            </CardContent>
-          </Card>
-        ) : (
-          <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-            No constitution found
-          </Typography>
-        )}
-      </TabPanel>
-
-      {/* Approvals Tab */}
-      <TabPanel value={value} index={4}>
-        {approvals.loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress size={24} />
-          </Box>
-        ) : approvals.error ? (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            Failed to load approvals: {approvals.error}
-            <Button size="small" startIcon={<RefreshOutlined />} onClick={fetchApprovals} sx={{ ml: 2 }}>
-              Retry
-            </Button>
-          </Alert>
-        ) : approvals.data.length === 0 ? (
-          <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-            No approval requests found
-          </Typography>
-        ) : (
-          <TableContainer>
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Approval ID</TableCell>
-                  <TableCell>Execution ID</TableCell>
-                  <TableCell>Action</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Created</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {approvals.data.map((approval) => (
-                  <TableRow key={approval.approval_request_id} hover>
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>
-                      #{approval.approval_request_id.slice(0, 8)}
-                    </TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>
-                      #{approval.execution_id.slice(0, 8)}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {approval.action_description}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={approval.status}
-                        size="small"
-                        color={approval.status === 'approved' ? 'success' : approval.status === 'rejected' ? 'error' : 'warning'}
-                        variant="outlined"
-                      />
-                    </TableCell>
-                    <TableCell sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                      {new Date(approval.created_at).toLocaleDateString()}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </TabPanel>
-
-      {/* Voting Tab */}
-      <TabPanel value={value} index={5}>
-        <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-          Voting Records - Coming Soon
-        </Typography>
-      </TabPanel>
+        </Box>
+      </Box>
     </Box>
   );
 };
