@@ -539,7 +539,7 @@ describe('Phase 7: Execution History', () => {
       action_payload: {}
     });
 
-    council.executeExecutionRequest(staffCtx, execution.execution_id, { result: 'success' });
+    council.executeExecutionRequest(staffCtx, execution.execution_id);
 
     const history = council.getExecutionHistory(staffCtx, { execution_id: execution.execution_id });
     assert.ok(history.length >= 3);
@@ -559,7 +559,7 @@ describe('Phase 7: Execution History', () => {
       action_description: 'Run research',
       action_payload: {}
     });
-    council.executeExecutionRequest(staffCtx, execution.execution_id, { result: 'success' });
+    council.executeExecutionRequest(staffCtx, execution.execution_id);
 
     const history = council.getExecutionHistory(staffCtx, { execution_id: execution.execution_id });
     assert.ok(history.length >= 1);
@@ -572,7 +572,7 @@ describe('Phase 7: Execution History', () => {
       action_description: 'Run research',
       action_payload: {}
     });
-    council.executeExecutionRequest(staffCtx, execution.execution_id, { result: 'success' });
+    council.executeExecutionRequest(staffCtx, execution.execution_id);
 
     const history = council.getExecutionHistory(founderCtx, { execution_id: execution.execution_id });
     assert.ok(history.length >= 1);
@@ -601,7 +601,7 @@ describe('Phase 7: Execution Lifecycle', () => {
   });
 
   test('Execute queued Level 1 execution', () => {
-    const { task, staffCtx, founderCtx } = createTestSetup(council);
+    const { task, staffCtx } = createTestSetup(council);
     const execution = council.requestExecution(staffCtx, {
       task_id: task.task_id,
       action_description: 'Run research',
@@ -610,7 +610,7 @@ describe('Phase 7: Execution Lifecycle', () => {
 
     assert.strictEqual(execution.status, 'queued');
 
-    const executed = council.executeExecutionRequest(staffCtx, execution.execution_id, { result: 'completed' });
+    const executed = council.executeExecutionRequest(staffCtx, execution.execution_id);
     assert.strictEqual(executed.status, 'completed');
     assert.ok(executed.result_payload);
     assert.ok(executed.completed_at);
@@ -625,7 +625,7 @@ describe('Phase 7: Execution Lifecycle', () => {
       approved: true
     });
 
-    const executed = council.executeExecutionRequest(staffCtx, execution.execution_id, { deployed: true });
+    const executed = council.executeExecutionRequest(staffCtx, execution.execution_id);
     assert.strictEqual(executed.status, 'completed');
   });
 

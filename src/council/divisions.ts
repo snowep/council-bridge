@@ -481,7 +481,10 @@ export function createDeliverable(
       JSON.stringify(input.file_references ?? []),
       JSON.stringify(input.task_relationships ?? []),
       JSON.stringify(input.audit_log ?? []),
-      null   // execution_id
+      null,  // execution_id
+      null,  // designated_by_type
+      null,  // designated_by_id
+      null   // designated_at
     ]);
   } else {
     // Legacy schema (with or without migration 004 fields)

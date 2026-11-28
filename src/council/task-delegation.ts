@@ -939,7 +939,10 @@ export function createDeliverableDraft(
     '[]', // file_references
     '[]', // task_relationships
     '[]', // audit_log
-    null  // execution_id
+    null, // execution_id
+    null, // designated_by_type
+    null, // designated_by_id
+    null  // designated_at
   ]);
 
   return {

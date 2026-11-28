@@ -921,6 +921,9 @@ function createDatabase(dbPath?: string): DatabaseInstance {
       task_relationships TEXT DEFAULT '[]',               -- JSON array of related task IDs
       audit_log           TEXT DEFAULT '[]',               -- JSON array of audit entries
       execution_id        TEXT,                            -- FK to execution_requests when applicable
+      designated_by_type TEXT CHECK (designated_by_type IN ('founder', 'council', 'division_head')), -- Who designated this deliverable
+      designated_by_id   TEXT,                          -- Who designated this deliverable
+      designated_at      TEXT,                          -- When was it designated
       FOREIGN KEY (task_id) REFERENCES tasks(task_id) ON DELETE CASCADE
     );
 
@@ -929,6 +932,9 @@ function createDatabase(dbPath?: string): DatabaseInstance {
 
     -- Add rejection columns if missing (migration for existing databases)
     CREATE INDEX IF NOT EXISTS idx_deliverables_rejected_by ON deliverables(rejected_by_type, rejected_by_id);
+
+    -- Add designated columns if missing (migration for existing databases)
+    CREATE INDEX IF NOT EXISTS idx_deliverables_designated_by ON deliverables(designated_by_type, designated_by_id);
 
     CREATE INDEX IF NOT EXISTS idx_deliverables_task ON deliverables(task_id);
     CREATE INDEX IF NOT EXISTS idx_deliverables_status ON deliverables(status);
@@ -1657,8 +1663,8 @@ function createDatabase(dbPath?: string): DatabaseInstance {
     updateTask: db.prepare('UPDATE tasks SET title = ?, description = ?, assigned_to_type = ?, assigned_to_id = ?, created_by_type = ?, created_by_id = ?, status = ?, priority = ?, budget_allocated = ?, due_at = ?, completed_at = ?, updated_at = datetime(\'now\') WHERE task_id = ?') as PreparedStatement,
 
     insertDeliverable: db.prepare(`
-      INSERT INTO deliverables (deliverable_id, task_id, submitted_by_type, submitted_by_id, content, status, reviewed_by_type, reviewed_by_id, reviewed_at, created_at, updated_at, version, quality_score, reviewer_type, reviewer_id, approved_at, approved_by_type, approved_by_id, founder_signature, founder_signed_at, revision_notes, file_references, task_relationships, audit_log, execution_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO deliverables (deliverable_id, task_id, submitted_by_type, submitted_by_id, content, status, reviewed_by_type, reviewed_by_id, reviewed_at, created_at, updated_at, version, quality_score, reviewer_type, reviewer_id, approved_at, approved_by_type, approved_by_id, founder_signature, founder_signed_at, revision_notes, file_references, task_relationships, audit_log, execution_id, designated_by_type, designated_by_id, designated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `) as PreparedStatement,
     getDeliverableById: db.prepare('SELECT * FROM deliverables WHERE deliverable_id = ?') as PreparedStatement,
     listDeliverablesByTask: db.prepare('SELECT * FROM deliverables WHERE task_id = ? ORDER BY created_at DESC') as PreparedStatement,
