@@ -193,6 +193,22 @@ export interface DatabaseInstance {
     listTasks: PreparedStatement;
     updateTask: PreparedStatement;
 
+    // Task 4: Discussion Tables
+    insertDiscussion: PreparedStatement;
+    getDiscussionById: PreparedStatement;
+    updateDiscussion: PreparedStatement;
+    listActiveDiscussions: PreparedStatement;
+
+    insertDiscussionTurn: PreparedStatement;
+    getDiscussionTurnById: PreparedStatement;
+    updateDiscussionTurn: PreparedStatement;
+    completeDiscussionTurn: PreparedStatement;
+
+    insertDiscussionParticipant: PreparedStatement;
+    updateDiscussionParticipant: PreparedStatement;
+    deleteDiscussionParticipants: PreparedStatement;
+    getDiscussionParticipantStatus: PreparedStatement;
+
     insertDeliverable: PreparedStatement;
     getDeliverableById: PreparedStatement;
     listDeliverablesByTask: PreparedStatement;
@@ -294,7 +310,7 @@ export interface DatabaseInstance {
 // Previous: 18.0.0 - execution_records table for MCP execution guard
 // Previous: 17.0.0 for runtime_sessions table (Phase 10)
 // Previous: 16.0.0 for Task 5: task_audit table
-export const SCHEMA_VERSION = '22.0.0';
+export const SCHEMA_VERSION = '23.0.0';
 
 function createDatabase(dbPath?: string): DatabaseInstance {
   const isProduction = process.env.NODE_ENV === 'production';
@@ -1352,16 +1368,139 @@ function createDatabase(dbPath?: string): DatabaseInstance {
     FROM runtime_session_history
   `).run();
 
+  // Task 4: Discussion tables for sequential council conversations
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS discussions (
+      discussion_id TEXT PRIMARY KEY,
+      founder_message_id TEXT NOT NULL,
+      founder_message_content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'active', 'in_turn', 'completed', 'cancelled', 'failed', 'paused')),
+      participant_order TEXT NOT NULL DEFAULT '[]',
+      completed_turns TEXT NOT NULL DEFAULT '[]',
+      current_turn_index INTEGER NOT NULL DEFAULT -1,
+      current_speaker_id TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      started_at TEXT,
+      completed_at TEXT,
+      cancel_reason TEXT
+    )
+  `).run();
+
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussions_status ON discussions(status)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussions_founder_message ON discussions(founder_message_id)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussions_created_at ON discussions(created_at DESC)`).run();
+
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS discussion_turns (
+      turn_id TEXT PRIMARY KEY,
+      discussion_id TEXT NOT NULL,
+      participant_persona_id TEXT NOT NULL,
+      participant_seat_id TEXT NOT NULL,
+      turn_number INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'in_progress', 'completed', 'failed', 'skipped')),
+      response_content TEXT,
+      execution_id TEXT,
+      message_id TEXT,
+      started_at TEXT,
+      completed_at TEXT,
+      error_message TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (discussion_id) REFERENCES discussions(discussion_id) ON DELETE CASCADE,
+      UNIQUE(discussion_id, turn_number)
+    )
+  `).run();
+
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_turns_discussion ON discussion_turns(discussion_id)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_turns_status ON discussion_turns(status)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_turns_participant ON discussion_turns(participant_persona_id)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_turns_execution ON discussion_turns(execution_id)`).run();
+
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS discussion_participants (
+      discussion_id TEXT NOT NULL,
+      persona_id TEXT NOT NULL,
+      seat_id TEXT NOT NULL,
+      turn_order INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting'
+        CHECK (status IN ('waiting', 'speaking', 'completed', 'failed')),
+      response_message_id TEXT,
+      responded_at TEXT,
+      PRIMARY KEY (discussion_id, persona_id),
+      FOREIGN KEY (discussion_id) REFERENCES discussions(discussion_id) ON DELETE CASCADE,
+      FOREIGN KEY (persona_id) REFERENCES personas(persona_id) ON DELETE CASCADE,
+      FOREIGN KEY (seat_id) REFERENCES council_seats(seat_id) ON DELETE CASCADE
+    )
+  `).run();
+
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_participants_status ON discussion_participants(status)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_participants_discussion ON discussion_participants(discussion_id)`).run();
+
   const stmt = {
     insertAgent: db.prepare(`
       INSERT INTO agents (id, agent_id, display_name, runtime, created_at, updated_at)
       VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
     `),
+
+    // Discussion prepared statements
+    insertDiscussion: db.prepare(`
+      INSERT INTO discussions (discussion_id, founder_message_id, founder_message_content, status, participant_order, completed_turns, current_turn_index, current_speaker_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `) as PreparedStatement,
+
+    getDiscussionById: db.prepare('SELECT * FROM discussions WHERE discussion_id = ?') as PreparedStatement,
+
+    updateDiscussion: db.prepare(`
+      UPDATE discussions
+      SET founder_message_id = ?, founder_message_content = ?, status = ?, participant_order = ?, completed_turns = ?, current_turn_index = ?, current_speaker_id = ?, created_at = ?, cancel_reason = ?, started_at = ?, completed_at = ?, updated_at = datetime('now')
+      WHERE discussion_id = ?
+    `) as PreparedStatement,
+
+    listActiveDiscussions: db.prepare(
+      "SELECT * FROM discussions WHERE status IN ('pending', 'active', 'in_turn', 'paused') ORDER BY created_at DESC"
+    ) as PreparedStatement,
+
+    insertDiscussionTurn: db.prepare(`
+      INSERT INTO discussion_turns (turn_id, discussion_id, participant_persona_id, participant_seat_id, turn_number, status, response_content, execution_id, message_id, started_at, completed_at, error_message, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+    `) as PreparedStatement,
+
+    getDiscussionTurnById: db.prepare('SELECT * FROM discussion_turns WHERE turn_id = ?') as PreparedStatement,
+
+    updateDiscussionTurn: db.prepare(`
+      UPDATE discussion_turns
+      SET status = ?, response_content = ?, execution_id = ?, message_id = ?, started_at = ?, completed_at = ?, error_message = ?, updated_at = datetime('now')
+      WHERE turn_id = ?
+    `) as PreparedStatement,
+
+    completeDiscussionTurn: db.prepare(`
+      UPDATE discussion_turns
+      SET status = 'completed', completed_at = datetime('now')
+      WHERE turn_id = ?
+    `) as PreparedStatement,
+
+    insertDiscussionParticipant: db.prepare(`
+      INSERT INTO discussion_participants (discussion_id, persona_id, seat_id, turn_order, status, response_message_id, responded_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `) as PreparedStatement,
+
+    updateDiscussionParticipant: db.prepare(`
+      UPDATE discussion_participants
+      SET status = ?, response_message_id = ?, responded_at = CASE WHEN ? = 'completed' THEN datetime('now') ELSE responded_at END
+      WHERE discussion_id = ? AND persona_id = ?
+    `) as PreparedStatement,
+
+    deleteDiscussionParticipants: db.prepare('DELETE FROM discussion_participants WHERE discussion_id = ?') as PreparedStatement,
+
+    getDiscussionParticipantStatus: db.prepare('SELECT status FROM discussion_participants WHERE discussion_id = ? AND persona_id = ?') as PreparedStatement,
     insertAgentFromStaff: db.prepare(`
       INSERT OR IGNORE INTO agents (id, agent_id, display_name, runtime, created_at, updated_at)
       SELECT ?, staff_id, name, json_extract(runtime_instances, '$[0]'), datetime('now'), datetime('now')
       FROM staff_agents WHERE staff_id = ?
-    `),
+    `) as PreparedStatement,
     insertAgentFromDivision: db.prepare(`
       INSERT OR IGNORE INTO agents (id, agent_id, display_name, runtime, created_at, updated_at)
       SELECT ?, head_staff_id, name, 'hermes', datetime('now'), datetime('now')

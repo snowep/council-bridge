@@ -90,6 +90,7 @@ import deliverablesRoutes from './api/routes/deliverables.routes.js';
 import qualityRoutes from './api/routes/quality.routes.js';
 import activityRoutes from './api/routes/activity.routes.js';
 import hermesBridgeRoutes from './api/routes/hermes-bridge.routes.js';
+import discussionRoutes from './api/routes/discussion.routes.js';
 
 // Import middleware
 import { authMiddleware, getAuthContext, mcpRuntimeAuthMiddleware } from './api/middleware/authentication.js';
@@ -521,6 +522,7 @@ app.use('/api/deliverables', deliverablesRoutes);
 app.use('/api/quality-thresholds', qualityRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/hermes', hermesBridgeRoutes);
+app.use('/api/discussions', discussionRoutes);
 
 // Import and register runtime routes
 import runtimeRoutes from './api/routes/runtime.routes.js';
