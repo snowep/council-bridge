@@ -8,13 +8,16 @@ import {
   IconButton,
   Tooltip,
   CircularProgress,
-  Avatar,
+  Divider,
 } from '@mui/material';
 import {
   RefreshOutlined,
 } from '@mui/icons-material';
 import { apiClient } from '@shared/api/client';
-import type { CouncilSeat, Persona, RuntimePersonaAssignment } from '@shared/types/api';
+import type { CouncilSeat as CouncilSeatType, Persona, RuntimePersonaAssignment } from '@shared/types/api';
+import type { CouncilPresenceState } from '../components/CouncilPresenceTypes';
+import { CouncilSeat as CouncilSeatComponent } from '../components/CouncilSeat';
+import { CouncilSeatStatus } from '../components/CouncilSeatStatus';
 
 // Calculate position on a circle for seats
 const getSeatPosition = (index: number, total: number, radius: number, centerX: number, centerY: number) => {
@@ -24,100 +27,23 @@ const getSeatPosition = (index: number, total: number, radius: number, centerX: 
   return { x, y };
 };
 
-// Seat card component for the circular chamber
-interface SeatCardProps {
-  seat: CouncilSeat;
-  runtimeAssignment: RuntimePersonaAssignment | null;
-  isFounder: boolean;
-}
-
-const SeatCard: React.FC<SeatCardProps> = ({ seat, runtimeAssignment, isFounder }) => {
-  const runtimeIcon = runtimeAssignment?.runtime === 'claude' ? '🤖' : '⚙️';
-
-  return (
-    <Tooltip title={seat.name}>
-      <Box
-        sx={{
-          position: 'absolute',
-          transform: 'translate(-50%, -50%)',
-          textAlign: 'center',
-          cursor: 'pointer',
-          '&:hover .seat-glow': { opacity: 1 },
-        }}
-      >
-        <Box
-          sx={{
-            width: 90,
-            height: 90,
-            borderRadius: '50%',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: isFounder
-              ? 'linear-gradient(135deg, #9c27b0 0%, #7b1fa2 100%)'
-              : seat.status === 'vacant'
-                ? 'linear-gradient(135deg, #616161 0%, #424242 100%)'
-                : seat.status === 'replaceable'
-                  ? 'linear-gradient(135deg, #0288d1 0%, #0062cc 100%)'
-                  : 'linear-gradient(135deg, #4caf50 0%, #388e3c 100%)',
-            color: 'white',
-            transition: 'all 0.3s ease',
-            boxShadow: isFounder
-              ? '0 8px 32px rgba(156, 39, 173, 0.4)'
-              : seat.status === 'vacant'
-                ? '0 4px 16px rgba(96, 96, 96, 0.3)'
-                : '0 4px 16px rgba(2, 136, 209, 0.3)',
-          }}
-          className="seat-glow"
-        >
-          <Avatar
-            sx={{
-              width: 36,
-              height: 36,
-              mb: 0.5,
-              bgcolor: 'rgba(255, 255, 255, 0.2)',
-              fontSize: '1rem',
-              fontWeight: 'bold',
-            }}
-          >
-            {seat.name.charAt(0).toUpperCase()}
-          </Avatar>
-          <Typography
-            variant="caption"
-            sx={{
-              fontWeight: 600,
-              mb: 0.5,
-              lineHeight: 1,
-              px: 0.5,
-              wordBreak: 'break-word',
-              fontSize: '0.65rem',
-            }}
-          >
-            {seat.name.length > 6 ? seat.name.slice(0, 6) + '…' : seat.name}
-          </Typography>
-          <Box sx={{ fontSize: '0.75rem' }}>{runtimeIcon}</Box>
-        </Box>
-      </Box>
-    </Tooltip>
-  );
-};
-
 // Circular Council Chamber Component
 interface CouncilChamberProps {
-  seats: CouncilSeat[];
+  seats: CouncilSeatType[];
   personas: Persona[];
   runtimeAssignments: RuntimePersonaAssignment[];
+  activeSpeakerId: string | null;
+  presenceMap: Record<string, CouncilPresenceState>;
 }
 
-const CouncilChamber: React.FC<CouncilChamberProps> = ({ seats, personas, runtimeAssignments }) => {
+const CouncilChamber: React.FC<CouncilChamberProps> = ({ seats, personas, runtimeAssignments, activeSpeakerId, presenceMap }) => {
   const centerX = 200;
   const centerY = 200;
   const outerRadius = 130;
   const innerRadius = 65;
 
   // Calculate positions for all 11 seats
-  const seatPositions: { seat: CouncilSeat; x: number; y: number; isFounder: boolean }[] = [];
+  const seatPositions: { seat: CouncilSeatType; x: number; y: number; isFounder: boolean }[] = [];
 
   // First 4 positions at top for Founder seats
   const founderSeats = seats.filter(s => s.is_founder);
@@ -192,20 +118,24 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({ seats, personas, runtim
       </Box>
 
       {/* Seat cards arranged in circle */}
-      {displaySeats.map(({ seat, isFounder }) => {
+      {displaySeats.map(({ seat }) => {
+        const persona = personas.find(p => p.seat_id === seat.seat_id);
         const runtimeAssignment = runtimeAssignments.find(
           a => {
-            const persona = personas.find(p => p.seat_id === seat.seat_id);
-            return persona?.persona_id === a.persona_id;
+            const p = personas.find(pp => pp.seat_id === seat.seat_id);
+            return p?.persona_id === a.persona_id;
           }
         ) ?? null;
+        const presence = presenceMap[seat.seat_id];
 
         return (
-          <SeatCard
+          <CouncilSeatComponent
             key={seat.seat_id}
             seat={seat}
+            persona={persona}
             runtimeAssignment={runtimeAssignment}
-            isFounder={isFounder}
+            presence={presence}
+            activeSpeakerId={activeSpeakerId}
           />
         );
       })}
@@ -238,14 +168,17 @@ interface SectionState<T> {
 }
 
 const CouncilPage: React.FC = () => {
-  const [seats, setSeats] = useState<SectionState<CouncilSeat[]>>({ data: [], loading: true, error: null });
+  const [seats, setSeats] = useState<SectionState<CouncilSeatType[]>>({ data: [], loading: true, error: null });
   const [personas, setPersonas] = useState<SectionState<Persona[]>>({ data: [], loading: true, error: null });
   const [runtimeAssignments, setRuntimeAssignments] = useState<SectionState<RuntimePersonaAssignment[]>>({ data: [], loading: true, error: null });
+  // Active speaker state - will be driven by backend when available (Task 4)
+  const [activeSpeakerId] = useState<string | null>(null);
+  const [presenceMap, setPresenceMap] = useState<Record<string, CouncilPresenceState>>({});
 
   const fetchSeats = useCallback(async () => {
     setSeats(prev => ({ ...prev, loading: true, error: null }));
     try {
-      const response = await apiClient.get<{ seats: CouncilSeat[] }>('/api/council/seats');
+      const response = await apiClient.get<{ seats: CouncilSeatType[] }>('/api/council/seats');
       setSeats({ data: Array.isArray(response.seats) ? response.seats : [], loading: false, error: null });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch seats';
@@ -275,6 +208,19 @@ const CouncilPage: React.FC = () => {
     }
   }, []);
 
+  // Initialize presence map when seats and personas load
+  useEffect(() => {
+    if (seats.data.length > 0) {
+      const newPresenceMap: Record<string, CouncilPresenceState> = {};
+      seats.data.forEach(seat => {
+        const persona = personas.data.find(p => p.seat_id === seat.seat_id);
+        const isVacant = seat.status === 'vacant' || !persona;
+        newPresenceMap[seat.seat_id] = isVacant ? 'vacant' : 'idle';
+      });
+      setPresenceMap(newPresenceMap);
+    }
+  }, [seats.data, personas.data]);
+
   const handleRefresh = useCallback(() => {
     fetchSeats();
     fetchPersonas();
@@ -288,6 +234,12 @@ const CouncilPage: React.FC = () => {
   }, [fetchSeats, fetchPersonas, fetchRuntimeAssignments]);
 
   const anyLoading = seats.loading || personas.loading || runtimeAssignments.loading;
+
+  // Calculate seat counts for status bar
+  const founderCount = seats.data.filter(s => s.is_founder).length;
+  const replaceableCount = seats.data.filter(s => s.status === 'replaceable').length;
+  const vacantCount = seats.data.filter(s => s.status === 'vacant').length;
+  const activeCount = seats.data.filter(s => s.status === 'replaceable' && personas.data.some(p => p.seat_id === s.seat_id)).length;
 
   return (
     <Box sx={{ width: '100%', display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
@@ -329,11 +281,23 @@ const CouncilPage: React.FC = () => {
             No council seats found
           </Typography>
         ) : (
-          <CouncilChamber
-            seats={seats.data}
-            personas={personas.data}
-            runtimeAssignments={runtimeAssignments.data}
-          />
+          <>
+            <CouncilChamber
+              seats={seats.data}
+              personas={personas.data}
+              runtimeAssignments={runtimeAssignments.data}
+              activeSpeakerId={activeSpeakerId}
+              presenceMap={presenceMap}
+            />
+            <Divider sx={{ my: 2, width: '100%', maxWidth: 420 }} />
+            <CouncilSeatStatus
+              activeSpeakerId={activeSpeakerId}
+              founderCount={founderCount}
+              activeCount={activeCount}
+              vacantCount={vacantCount}
+              replaceableCount={replaceableCount}
+            />
+          </>
         )}
       </Box>
 
