@@ -14,10 +14,10 @@ import {
   RefreshOutlined,
 } from '@mui/icons-material';
 import { apiClient } from '@shared/api/client';
-import type { CouncilSeat as CouncilSeatType, Persona, RuntimePersonaAssignment } from '@shared/types/api';
-import type { CouncilPresenceState } from '../components/CouncilPresenceTypes';
+import type { CouncilSeat, Persona, RuntimePersonaAssignment } from '@shared/types/api';
+import { CouncilChatPanel } from '../components/CouncilChatPanel';
 import { CouncilSeat as CouncilSeatComponent } from '../components/CouncilSeat';
-import { CouncilSeatStatus } from '../components/CouncilSeatStatus';
+import type { CouncilPresenceState } from '../components/CouncilPresenceTypes';
 
 // Calculate position on a circle for seats
 const getSeatPosition = (index: number, total: number, radius: number, centerX: number, centerY: number) => {
@@ -29,7 +29,7 @@ const getSeatPosition = (index: number, total: number, radius: number, centerX: 
 
 // Circular Council Chamber Component
 interface CouncilChamberProps {
-  seats: CouncilSeatType[];
+  seats: CouncilSeat[];
   personas: Persona[];
   runtimeAssignments: RuntimePersonaAssignment[];
   activeSpeakerId: string | null;
@@ -43,7 +43,7 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({ seats, personas, runtim
   const innerRadius = 65;
 
   // Calculate positions for all 11 seats
-  const seatPositions: { seat: CouncilSeatType; x: number; y: number; isFounder: boolean }[] = [];
+  const seatPositions: { seat: CouncilSeat; x: number; y: number; isFounder: boolean }[] = [];
 
   // First 4 positions at top for Founder seats
   const founderSeats = seats.filter(s => s.is_founder);
@@ -168,7 +168,7 @@ interface SectionState<T> {
 }
 
 const CouncilPage: React.FC = () => {
-  const [seats, setSeats] = useState<SectionState<CouncilSeatType[]>>({ data: [], loading: true, error: null });
+  const [seats, setSeats] = useState<SectionState<CouncilSeat[]>>({ data: [], loading: true, error: null });
   const [personas, setPersonas] = useState<SectionState<Persona[]>>({ data: [], loading: true, error: null });
   const [runtimeAssignments, setRuntimeAssignments] = useState<SectionState<RuntimePersonaAssignment[]>>({ data: [], loading: true, error: null });
   // Active speaker state - will be driven by backend when available (Task 4)
@@ -178,7 +178,7 @@ const CouncilPage: React.FC = () => {
   const fetchSeats = useCallback(async () => {
     setSeats(prev => ({ ...prev, loading: true, error: null }));
     try {
-      const response = await apiClient.get<{ seats: CouncilSeatType[] }>('/api/council/seats');
+      const response = await apiClient.get<{ seats: CouncilSeat[] }>('/api/council/seats');
       setSeats({ data: Array.isArray(response.seats) ? response.seats : [], loading: false, error: null });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch seats';
@@ -235,12 +235,6 @@ const CouncilPage: React.FC = () => {
 
   const anyLoading = seats.loading || personas.loading || runtimeAssignments.loading;
 
-  // Calculate seat counts for status bar
-  const founderCount = seats.data.filter(s => s.is_founder).length;
-  const replaceableCount = seats.data.filter(s => s.status === 'replaceable').length;
-  const vacantCount = seats.data.filter(s => s.status === 'vacant').length;
-  const activeCount = seats.data.filter(s => s.status === 'replaceable' && personas.data.some(p => p.seat_id === s.seat_id)).length;
-
   return (
     <Box sx={{ width: '100%', display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
       {/* Main Council Chamber */}
@@ -290,45 +284,12 @@ const CouncilPage: React.FC = () => {
               presenceMap={presenceMap}
             />
             <Divider sx={{ my: 2, width: '100%', maxWidth: 420 }} />
-            <CouncilSeatStatus
-              activeSpeakerId={activeSpeakerId}
-              founderCount={founderCount}
-              activeCount={activeCount}
-              vacantCount={vacantCount}
-              replaceableCount={replaceableCount}
-            />
           </>
         )}
       </Box>
 
-      {/* Reserved Side Panel for Council Conversation */}
-      <Box
-        sx={{
-          width: { xs: '100%', md: 400 },
-          minWidth: 300,
-          borderLeft: { md: '1px solid' },
-          borderColor: 'divider',
-          borderLeftColor: { md: 'divider' },
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
-            Council Chat
-          </Typography>
-        </Box>
-        <Box sx={{ flex: 1, p: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
-            Conversation interface reservation
-          </Typography>
-          <Box sx={{ mt: 2, p: 2, textAlign: 'center' }}>
-            <Typography variant="caption" color="text.secondary">
-              Reserved for future council conversation interface
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
+      {/* Chat Panel */}
+      <CouncilChatPanel seats={seats.data} />
     </Box>
   );
 };
