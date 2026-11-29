@@ -12,6 +12,25 @@ import { seedCanonicalOrganization } from './src/infrastructure/seeds/seed-canon
 async function main() {
   console.log('=== Canonical Organization Seed Runner ===\n');
 
+  // P2-05: Integrate database seeding guard - validate before proceeding
+  const seedGuard = await import('./src/security/database-seeding-guard.js');
+  const dbPath = process.env.DATABASE_PATH || ':memory:';
+
+  let canonicalPath = 'in-memory';
+  let targetType = 'development';
+  try {
+    const guardResult = seedGuard.guardDatabaseAccess(dbPath, {
+      operation: 'seed',
+      environment: 'development'
+    });
+    canonicalPath = guardResult.canonicalPath;
+    targetType = guardResult.targetType;
+    console.log(`[seed] Database target: ${targetType} (${canonicalPath})`);
+  } catch (e) {
+    console.error('Seed guard rejected:', e.message);
+    process.exit(1);
+  }
+
   try {
     const result = seedCanonicalOrganization();
 
@@ -20,9 +39,12 @@ async function main() {
     console.log(`  Reused: ${result.reused}`);
     console.log(`  Errors: ${result.errors.length}`);
 
+    // P2-02/P2-05: Fail if seed errors occur
     if (result.errors.length > 0) {
       console.log('\nErrors:');
       result.errors.forEach(e => console.log(`  - ${e.entity} ${e.id}: ${e.error}`));
+      console.log('\nSeeding failed - see errors above');
+      process.exit(1);
     }
 
     console.log('\n=== Verification ===');

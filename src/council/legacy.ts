@@ -284,7 +284,7 @@ export interface CouncilService {
   getExecutionRequest(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, input: GetExecutionRequestInput): ExecutionRequest;
   listExecutionRequests(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, input: ListExecutionRequestsInput): ExecutionRequest[];
   approveExecution(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, input: ApproveExecutionInput): { success: boolean; approval_request_id: string; status: string; execution_id?: string };
-  executeExecutionRequest(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, executionId: string, resultPayload?: Record<string, any>): ExecutionRequest;
+  executeExecutionRequest(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, executionId: string): ExecutionRequest;
   cancelExecutionRequest(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, executionId: string): ExecutionRequest;
   getExecutionHistory(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, input: GetExecutionHistoryInput): ExecutionHistory[];
   listApprovalRequests(ctx: { owner_type: MemoryOwnerType; owner_id: string; runtime: 'claude' | 'hermes' }, input: ListApprovalRequestsInput): ApprovalRequest[];
@@ -1658,8 +1658,8 @@ function createCouncilService(dbInstance: DatabaseInstance): CouncilService {
       return ops.approveExecution(db, ctx, input);
     },
 
-    executeExecutionRequest(ctx, executionId, resultPayload) {
-      return ops.executeExecutionRequest(db, ctx, executionId, resultPayload);
+    executeExecutionRequest(ctx, executionId) {
+      return ops.executeExecutionRequest(db, ctx, executionId);
     },
 
     cancelExecutionRequest(ctx, executionId) {

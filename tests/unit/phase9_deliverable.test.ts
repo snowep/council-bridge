@@ -761,13 +761,13 @@ describe('Phase 9 Batch 4: Deliverable Workflow', () => {
     assert.strictEqual(approved1.approved, true);
 
     // Second approval should fail (already accepted - not in reviewable state)
-    // The code tries to insert a new version but hits UNIQUE constraint on deliverable_versions
+    // The code validates state before attempting insert, throws state error
     assert.throws(() => {
       approveDeliverable(dbInstance, reviewerCtx, {
         deliverable_id: draft.deliverable_id,
         quality_score: 85
       });
-    }, /UNIQUE constraint failed/);
+    }, /Cannot approve deliverable in 'accepted' state/);
   });
 
   // Test 21: Task-to-deliverable relationship integrity

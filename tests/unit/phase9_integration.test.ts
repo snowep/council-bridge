@@ -512,7 +512,7 @@ describe('Phase 9 Batch 5: Full Integration', () => {
       action_payload: {}
     });
 
-    const execution = executeExecutionRequest(db.instance, spec1Ctx, execReq.execution_id, {});
+    const execution = executeExecutionRequest(db.instance, spec1Ctx, execReq.execution_id);
     assert.strictEqual(execution.status, 'completed');
   });
 
@@ -558,7 +558,7 @@ describe('Phase 9 Batch 5: Full Integration', () => {
     });
 
     // Execute
-    const execution = executeExecutionRequest(db.instance, specCtx, execReq.execution_id, {});
+    const execution = executeExecutionRequest(db.instance, specCtx, execReq.execution_id);
     assert.strictEqual(execution.status, 'completed');
 
     // Create deliverable draft after execution
@@ -788,7 +788,7 @@ describe('Phase 9 Batch 5: Full Integration', () => {
       action_payload: {}
     });
 
-    const execution = executeExecutionRequest(db.instance, specCtx, execReq.execution_id, {});
+    const execution = executeExecutionRequest(db.instance, specCtx, execReq.execution_id);
     assert.strictEqual(execution.status, 'completed');
 
     // Create deliverable
@@ -854,7 +854,7 @@ describe('Phase 9 Batch 5: Full Integration', () => {
       action_description: 'Execute task',
       action_payload: {}
     });
-    executeExecutionRequest(db.instance, specialistCtx, execReq.execution_id, {});
+    executeExecutionRequest(db.instance, specialistCtx, execReq.execution_id);
 
     const draft = createDeliverableDraft(db.instance, specialistCtx, {
       task_id: task.task_id,
@@ -1060,7 +1060,7 @@ describe('Phase 9 Batch 5: Full Integration', () => {
       action_payload: {}
     });
 
-    const execution = executeExecutionRequest(db.instance, specCtx, execReq.execution_id, {});
+    const execution = executeExecutionRequest(db.instance, specCtx, execReq.execution_id);
     assert.strictEqual(execution.status, 'completed');
 
     // Division Head can view execution history

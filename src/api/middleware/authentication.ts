@@ -7,7 +7,6 @@ import { Request, Response, NextFunction } from 'express';
 import { validateSessionToken, getAuthConfig, getLocalBindAddress as getLocalBindAddressFn, AuthContext } from '../../auth/index.js';
 import { validateRuntimeCredential } from '../../auth/runtime-credentials.js';
 import { databaseInstance } from '../../database.js';
-import { parseUnixMs } from '../../runtime/lifecycle.js';
 
 // Runtime principal type for MCP authentication - Phase 1 Problem D
 export interface RuntimePrincipal {
@@ -426,6 +425,9 @@ export async function mcpRuntimeAuthMiddleware(
 
   // 8. Create AuthContext from the established session
   // This AuthContext will be used by ownership/execution guards
+  // Resolve runtime to the associated operator identity (staff/seat)
+  const resolved = (await import('../../auth/index.js')).resolveRuntimeIdentity(db, runtimePrincipal.runtimeId);
+
   const authContext: AuthContext = {
     owner_type: 'runtime',
     owner_id: `runtime-${runtimePrincipal.runtimeId}`,
@@ -435,7 +437,9 @@ export async function mcpRuntimeAuthMiddleware(
     expires_at: connResult.state.leaseExpiresAt ? parseUnixMs(connResult.state.leaseExpiresAt) || Infinity : Infinity,
     issued_at: Date.now(),
     founder_signed: false,
-    client_ip: clientIp
+    client_ip: clientIp,
+    // Store resolved identity for operations that need to authorize against the operator
+    resolved_identity: resolved ?? undefined
   };
 
   (req as any).authContext = authContext;

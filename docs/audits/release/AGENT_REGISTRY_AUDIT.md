@@ -11,17 +11,17 @@
 
 | Seat ID | Name | Status | Is Founder | Persona ID |
 |---------|------|--------|------------|------------|
-| seat-01 | Steve Jobs | permanent | ✅ | persona-steve-jobs |
-| seat-02 | Virgil Abloh | permanent | ✅ | persona-virgil-abloh |
-| seat-03 | Shawn Stüssy | permanent | ✅ | persona-shawn-stussy |
-| seat-04 | G-Dragon (Kwon Ji-yong) | permanent | ✅ | persona-g-dragon |
-| seat-05 | Seat 05 - Vacant | vacant | ❌ | — |
-| seat-06 | Seat 06 - Vacant | vacant | ❌ | — |
-| seat-07 | Seat 07 - Vacant | vacant | ❌ | — |
-| seat-08 | Seat 08 - Vacant | vacant | ❌ | — |
-| seat-09 | Seat 09 - Vacant | vacant | ❌ | — |
-| seat-10 | Seat 10 - Vacant | vacant | ❌ | — |
-| seat-11 | Seat 11 - Vacant | vacant | ❌ | — |
+| seat-jobs | Steve Jobs | permanent | ✅ | persona-jobs |
+| seat-abloh | Virgil Abloh | permanent | ✅ | persona-abloh |
+| seat-stussy | Shawn Stüssy | permanent | ✅ | persona-stussy |
+| seat-gdragon | G-Dragon | permanent | ✅ | persona-gdragon |
+| seat-developer-001 | Vacant Seat | replaceable | ❌ | — |
+| seat-marketing-001 | Vacant Seat | replaceable | ❌ | — |
+| seat-finance-001 | Vacant Seat | replaceable | ❌ | — |
+| seat-creative-001 | Vacant Seat | replaceable | ❌ | — |
+| seat-research-001 | Vacant Seat | replaceable | ❌ | — |
+| seat-operations-001 | Vacant Seat | replaceable | ❌ | — |
+| seat-special-001 | Vacant Seat | replaceable | ❌ | — |
 
 **Invariants:**
 - ✅ 4 permanent seats (founding members)
@@ -35,10 +35,10 @@
 
 | Persona ID | Seat ID | Name |
 |------------|---------|------|
-| persona-steve-jobs | seat-01 | Steve Jobs |
-| persona-virgil-abloh | seat-02 | Virgil Abloh |
-| persona-shawn-stussy | seat-03 | Shawn Stüssy |
-| persona-g-dragon | seat-04 | G-Dragon |
+| persona-jobs | seat-jobs | Steve Jobs |
+| persona-abloh | seat-abloh | Virgil Abloh |
+| persona-stussy | seat-stussy | Shawn Stüssy |
+| persona-gdragon | seat-gdragon | G-Dragon |
 
 **Note:** Only founding members have personas. Vacant seats have no personas (by design).
 
@@ -68,12 +68,12 @@
 
 | Division ID | Name | Head Staff ID | Head Name |
 |-------------|------|---------------|-----------|
-| developer | Developer Division | staff-dev-head-001 | Division Head, Developer Division |
-| marketing | Marketing Division | staff-marketing-head-001 | Division Head, Marketing Division |
-| finance | Finance Division | staff-finance-head-001 | Division Head, Finance Division |
-| creative | Creative Division | staff-creative-head-001 | Division Head, Creative Division |
-| research-intelligence | Research & Intelligence Division | staff-research-head-001 | Division Head, Research & Intelligence Division |
-| business-operations | Business Operations Division | staff-ops-head-001 | Division Head, Business Operations Division |
+| division-developer | Developer | staff-dev-head-001 | Platform Engineering Lead |
+| division-marketing | Marketing | staff-marketing-head-001 | PR & Communications Manager |
+| division-finance | Finance | staff-finance-head-001 | FP&A Analyst |
+| division-creative | Creative | staff-creative-head-001 | Brand Guardian |
+| division-research | Research & Intelligence | staff-research-head-001 | Research Synthesist |
+| division-operations | Business Operations | staff-ops-head-001 | Chief of Staff |
 
 **Invariants:**
 - ✅ Exactly 6 divisions
@@ -88,12 +88,12 @@
 
 | Staff ID | Name | Division ID |
 |----------|------|-------------|
-| staff-dev-head-001 | Division Head, Developer Division | developer |
-| staff-marketing-head-001 | Division Head, Marketing Division | marketing |
-| staff-finance-head-001 | Division Head, Finance Division | finance |
-| staff-creative-head-001 | Division Head, Creative Division | creative |
-| staff-research-head-001 | Division Head, Research & Intelligence Division | research-intelligence |
-| staff-ops-head-001 | Division Head, Business Operations Division | business-operations |
+| staff-dev-head-001 | Platform Engineering Lead | division-developer |
+| staff-marketing-head-001 | PR & Communications Manager | division-marketing |
+| staff-finance-head-001 | FP&A Analyst | division-finance |
+| staff-creative-head-001 | Brand Guardian | division-creative |
+| staff-research-head-001 | Research Synthesist | division-research |
+| staff-ops-head-001 | Chief of Staff | division-operations |
 
 #### Developer Division Specialists (9)
 
@@ -113,62 +113,62 @@
 
 | Staff ID | Name | Division |
 |----------|------|----------|
-| staff-marketing-growth-001 | Growth/Acquisition Lead | marketing |
-| staff-marketing-social-001 | Social/Community Lead | marketing |
-| staff-marketing-content-001 | Content/Brand Storyteller | marketing |
-| staff-marketing-brand-001 | Brand Strategist (Deputy) | marketing |
-| staff-marketing-product-001 | Product Marketing Lead | marketing |
+| staff-marketing-growth-001 | Growth/Acquisition Lead | division-marketing |
+| staff-marketing-social-001 | Social/Community Lead | division-marketing |
+| staff-marketing-content-001 | Content/Brand Storyteller | division-marketing |
+| staff-marketing-brand-001 | Brand Strategist (Deputy) | division-marketing |
+| staff-marketing-product-001 | Product Marketing Lead | division-marketing |
+| staff-marketing-events-001 | Events/Field Marketing Lead | division-marketing |
+| staff-marketing-analytics-001 | Marketing Analytics/Attribution | division-marketing |
 
-#### Finance Division Specialists (9)
+#### Finance Division Specialists (7)
 
 | Staff ID | Name | Division |
 |----------|------|----------|
-| staff-finance-ar-001 | Accounts Receivable Lead | finance |
-| staff-finance-ap-001 | Accounts Payable Lead | finance |
-| staff-finance-ir-001 | Investor Relations Lead | finance |
-| staff-finance-fpamgr-001 | FP&A Manager | finance |
-| staff-finance-treasury-001 | Treasury Lead | finance |
-| staff-finance-corpfin-001 | Corporate Finance Lead | finance |
-| staff-finance-tax-001 | Tax Specialist | finance |
-| staff-finance-invest-001 | Investment Analyst | finance |
-| staff-finance-control-001 | Financial Controller | finance |
+| staff-finance-ir-001 | Investor Relations | division-finance |
+| staff-finance-fpamgr-001 | Senior FP&A Manager | division-finance |
+| staff-finance-treasury-001 | Treasury/Cash Management | division-finance |
+| staff-finance-corpfin-001 | Corporate Finance/Valuation | division-finance |
+| staff-finance-tax-001 | Tax Director | division-finance |
+| staff-finance-invest-001 | Investment Analyst | division-finance |
+| staff-finance-control-001 | Controller/Accounting Lead | division-finance |
 
 #### Creative Division Specialists (10)
 
 | Staff ID | Name | Division |
 |----------|------|----------|
-| staff-creative-lore-001 | Lore Keeper | creative |
-| staff-creative-copy-001 | Copywriter | creative |
-| staff-creative-ops-001 | Creative Operations Lead | creative |
-| staff-creative-fashion-001 | Fashion/Streetwear Designer | creative |
-| staff-creative-lore-editor-001 | Lore Editor | creative |
-| staff-creative-motion-001 | Motion Designer | creative |
-| staff-creative-worldbuilding-001 | Worldbuilding Lead | creative |
-| staff-creative-designsys-001 | Design Systems Lead | creative |
-| staff-creative-uxr-001 | UX Researcher | creative |
-| staff-creative-content-001 | Content Strategist | creative |
+| staff-creative-lore-001 | Brand Storyteller/Lore Writer | division-creative |
+| staff-creative-copy-001 | Copywriter/Verbal Identity | division-creative |
+| staff-creative-ops-001 | Creative Operations | division-creative |
+| staff-creative-fashion-001 | Fashion Copywriter | division-creative |
+| staff-creative-lore-editor-001 | Lore Editor/Narrative Editor | division-creative |
+| staff-creative-motion-001 | Motion/Video Lead | division-creative |
+| staff-creative-worldbuilding-001 | Worldbuilding Researcher | division-creative |
+| staff-creative-designsys-001 | Design Systems Lead | division-creative |
+| staff-creative-uxr-001 | UX Research Lead | division-creative |
+| staff-creative-content-001 | Creative Content Lead | division-creative |
 
 #### Research & Intelligence Specialists (5)
 
 | Staff ID | Name | Division |
 |----------|------|----------|
-| staff-research-compintel-001 | Competitive Intelligence Lead | research-intelligence |
-| staff-research-market-001 | Market Research Lead | research-intelligence |
-| staff-research-data-001 | Data Analyst | research-intelligence |
-| staff-research-osint-001 | OSINT Analyst | research-intelligence |
-| staff-research-synthesis-001 | Research Synthesis Lead | research-intelligence |
+| staff-research-compintel-001 | Competitive Intelligence Lead | division-research |
+| staff-research-market-001 | Market Research Lead | division-research |
+| staff-research-data-001 | Data/Quantitative Analyst | division-research |
+| staff-research-osint-001 | OSINT/Open Source Intelligence | division-research |
+| staff-research-synthesis-001 | Synthesis/Methodology Deputy | division-research |
 
 #### Business Operations Specialists (7)
 
 | Staff ID | Name | Division |
 |----------|------|----------|
-| staff-ops-facilities-001 | Facilities Manager | business-operations |
-| staff-ops-legal-001 | Legal Counsel | business-operations |
-| staff-ops-procurement-001 | Procurement Lead | business-operations |
-| staff-ops-process-001 | Process Improvement Lead | business-operations |
-| staff-ops-program-001 | Program Manager | business-operations |
-| staff-ops-creative-001 | Creative Operations Coordinator | business-operations |
-| staff-ops-people-001 | People Operations Lead | business-operations |
+| staff-ops-facilities-001 | Facilities/Workspace Lead | division-operations |
+| staff-ops-legal-001 | Legal/Compliance Lead | division-operations |
+| staff-ops-procurement-001 | Procurement/Vendor Lead | division-operations |
+| staff-ops-process-001 | Operations/Process Lead | division-operations |
+| staff-ops-program-001 | Senior Program Manager | division-operations |
+| staff-ops-creative-001 | Creative Operations Lead | division-operations |
+| staff-ops-people-001 | People Operations Lead | division-operations |
 
 ---
 
@@ -187,7 +187,7 @@ Each staff agent has exactly one membership record in `division_members` linking
 
 ---
 
-### Staff Runtime Personas (102 Canonical Estimated)
+### Staff Runtime Personas (102 Canonical)
 
 Each of the 51 staff agents mapped to both `claude` and `hermes` runtimes.
 
@@ -210,14 +210,14 @@ Each of the 51 staff agents mapped to both `claude` and `hermes` runtimes.
 | founder | Founder | claude | Founder identity |
 | claude | Claude Code | claude-code | Claude runtime |
 | hermes | Hermes Agent | hermes | Hermes runtime |
-| persona-steve-jobs | Steve Jobs | claude | Council persona |
-| persona-steve-jobs | Steve Jobs | hermes | Council persona |
-| persona-virgil-abloh | Virgil Abloh | claude | Council persona |
-| persona-virgil-abloh | Virgil Abloh | hermes | Council persona |
-| persona-shawn-stussy | Shawn Stüssy | claude | Council persona |
-| persona-shawn-stussy | Shawn Stüssy | hermes | Council persona |
-| persona-g-dragon | G-Dragon | claude | Council persona |
-| persona-g-dragon | G-Dragon | hermes | Council persona |
+| persona-jobs | Steve Jobs | claude | Council persona |
+| persona-jobs | Steve Jobs | hermes | Council persona |
+| persona-abloh | Virgil Abloh | claude | Council persona |
+| persona-abloh | Virgil Abloh | hermes | Council persona |
+| persona-stussy | Shawn Stüssy | claude | Council persona |
+| persona-stussy | Shawn Stussy | hermes | Council persona |
+| persona-gdragon | G-Dragon | claude | Council persona |
+| persona-gdragon | G-Dragon | hermes | Council persona |
 
 #### Test Agents (To Remove — ~150)
 
@@ -257,7 +257,7 @@ Each of the 51 staff agents mapped to both `claude` and `hermes` runtimes.
 |-----------|--------|----------|
 | 11 council seats | ✅ | `council_seats` count = 11 |
 | 4 permanent seats | ✅ | 4 seats with `status='permanent', is_founder=1` |
-| 7 vacant seats | ✅ | 7 seats with `status='vacant'` |
+| 7 replaceable seats | ✅ | 7 seats with `status='replaceable'` |
 | 6 divisions | ✅ | 6 divisions with canonical division_ids |
 | 6 division heads | ✅ | 6 staff with `division_id` matching, 1 per division |
 | 45 specialists | ✅ | 51 total staff - 6 heads = 45 |
@@ -306,8 +306,10 @@ SELECT COUNT(*) FROM task_autonomy_levels;             -- 3
 SELECT COUNT(*) FROM agents WHERE agent_id NOT LIKE 'new-agent-%' 
     AND agent_id NOT LIKE 'test-agent-%' 
     AND agent_id NOT IN ('a1','a2','sender','recipient','agent-1','staff-001','div-001','other-agent'); -- ~11
-SELECT COUNT(*) FROM staff_runtime_personas;           -- 102
+SELECT COUNT(*) FROM staff_runtime_personas;                  -- 102
 ```
+
+**Note:** Seat IDs use format `seat-jobs`, `seat-abloh`, etc. (not `seat-01`, `seat-02`).
 
 ---
 

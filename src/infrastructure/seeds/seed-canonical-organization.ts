@@ -165,11 +165,27 @@ const SPECIALISTS = [
 export function seedCanonicalOrganization(): SeedResult {
   const result: SeedResult = { inserted: 0, skipped: 0, reused: 0, errors: [] };
 
+  // P2-02: Execute entire seed in a transaction for atomicity
+  // Begin transaction - if any step fails, rollback all changes
+  db.runPreparedStatement('beginTransaction', []);
+
   try {
     // Seed Council Seats (11 total = 4 permanent + 7 replaceable)
     for (const seat of PERMANENT_COUNCIL_SEATS) {
-      const existing = db.query('SELECT 1 FROM council_seats WHERE seat_id = ?', [seat.seat_id]);
+      const existing = db.query('SELECT * FROM council_seats WHERE seat_id = ?', [seat.seat_id]);
       if (existing.length > 0) {
+        const row = existing[0];
+        // Validate founder seats strictly
+        if (seat.is_founder) {
+          if (row.name !== seat.name || row.status !== seat.status || row.is_founder !== seat.is_founder || row.description !== seat.description) {
+            result.errors.push({
+              entity: 'council_seat',
+              id: seat.seat_id,
+              error: `Founder seat mismatch: name='${row.name}' vs '${seat.name}', status='${row.status}' vs '${seat.status}'`
+            });
+            throw new Error(`Founder seat conflict: ${seat.seat_id}`);
+          }
+        }
         result.reused++;
         continue;
       }
@@ -178,8 +194,15 @@ export function seedCanonicalOrganization(): SeedResult {
     }
 
     for (const seat of REPLACEABLE_SEATS) {
-      const existing = db.query('SELECT 1 FROM council_seats WHERE seat_id = ?', [seat.seat_id]);
+      const existing = db.query('SELECT * FROM council_seats WHERE seat_id = ?', [seat.seat_id]);
       if (existing.length > 0) {
+        const row = existing[0];
+        // For replaceable seats, validate critical fields but allow updates
+        if (row.status !== seat.status || row.is_founder !== seat.is_founder || row.description !== seat.description) {
+          // Update to canonical values for replaceable seats
+          db.runPreparedStatement('updateSeatDescription', [seat.description, seat.status, seat.is_founder, seat.seat_id]);
+          result.skipped++; // Count as skipped because we're updating
+        }
         result.reused++;
         continue;
       }
@@ -187,21 +210,60 @@ export function seedCanonicalOrganization(): SeedResult {
       result.inserted++;
     }
 
-    // Seed Council Personas (4 permanent Founders)
-    const existingPersona = db.query('SELECT 1 FROM personas WHERE persona_id = ?', ['persona-jobs']);
-    if (existingPersona.length === 0) {
-      for (const persona of COUNCIL_PERSONAS) {
-        db.runPreparedStatement('insertPersona', [persona.persona_id, persona.seat_id, persona.name, persona.description, persona.traits]);
-        result.inserted++;
+    // Seed Council Personas (4 permanent Founders) - check each independently
+    for (const persona of COUNCIL_PERSONAS) {
+      const existing = db.query('SELECT * FROM personas WHERE persona_id = ?', [persona.persona_id]);
+      if (existing.length > 0) {
+        const row = existing[0];
+        // Validate all critical fields
+        if (row.seat_id !== persona.seat_id || row.name !== persona.name || row.description !== persona.description || row.traits !== persona.traits) {
+          result.errors.push({
+            entity: 'persona',
+            id: persona.persona_id,
+            error: `Persona field mismatch: seat_id='${row.seat_id}' vs '${persona.seat_id}', name='${row.name}' vs '${persona.name}'`
+          });
+          throw new Error(`Persona conflict: ${persona.persona_id}`);
+        }
+        result.reused++;
+        continue;
       }
-    } else {
-      result.reused += COUNCIL_PERSONAS.length;
+      db.runPreparedStatement('insertPersona', [persona.persona_id, persona.seat_id, persona.name, persona.description, persona.traits]);
+      result.inserted++;
     }
 
-    // Seed Divisions (6)
+    // Seed Divisions (6) - check each independently
     for (const division of CANONICAL_DIVISIONS) {
-      const existing = db.query('SELECT 1 FROM divisions WHERE division_id = ?', [division.division_id]);
+      const existing = db.query('SELECT * FROM divisions WHERE division_id = ?', [division.division_id]);
       if (existing.length > 0) {
+        const row = existing[0];
+        const existingPermissions = JSON.parse(row.permissions || '[]');
+        const canonicalPermissions = division.permissions;
+        const existingObjectives = JSON.parse(row.strategic_objectives || '[]');
+        const canonicalObjectives = division.strategic_objectives;
+
+        // Check for critical mismatches
+        const permMismatch = JSON.stringify(existingPermissions) !== JSON.stringify(canonicalPermissions);
+        const objeMismatch = JSON.stringify(existingObjectives) !== JSON.stringify(canonicalObjectives);
+
+        if (permMismatch || objeMismatch) {
+          result.errors.push({
+            entity: 'division',
+            id: division.division_id,
+            error: `Division property mismatch: permissions=${permMismatch ? 'changed' : 'ok'}, strategic_objectives=${objeMismatch ? 'changed' : 'ok'}`
+          });
+          throw new Error(`Division conflict: ${division.division_id} has modified permissions/objectives`);
+        }
+
+        // Validate head_staff_id if present
+        if (row.head_staff_id && row.head_staff_id !== division.head_staff_id) {
+          result.errors.push({
+            entity: 'division',
+            id: division.division_id,
+            error: `head_staff_id mismatch: '${row.head_staff_id}' vs '${division.head_staff_id}'`
+          });
+          throw new Error(`Division head_staff_id conflict: ${division.division_id}`);
+        }
+
         result.reused++;
         continue;
       }
@@ -217,10 +279,34 @@ export function seedCanonicalOrganization(): SeedResult {
       result.inserted++;
     }
 
-    // Seed Division Heads (6)
+    // Seed Division Heads (6) - check each independently
     for (const head of DIVISION_HEADS) {
-      const existing = db.query('SELECT 1 FROM staff_agents WHERE staff_id = ?', [head.staff_id]);
+      const existing = db.query('SELECT * FROM staff_agents WHERE staff_id = ?', [head.staff_id]);
       if (existing.length > 0) {
+        const row = existing[0];
+        const existingPermissions = JSON.parse(row.permissions || '[]');
+        const canonicalPermissions = head.permissions;
+
+        // Validate division_id match
+        if (row.division_id !== head.division_id) {
+          result.errors.push({
+            entity: 'division_head',
+            id: head.staff_id,
+            error: `division_id mismatch: '${row.division_id}' vs '${head.division_id}'`
+          });
+          throw new Error(`Division head division conflict: ${head.staff_id}`);
+        }
+
+        // Specialists have flexible permissions, division heads are stricter
+        if (JSON.stringify(existingPermissions) !== JSON.stringify(canonicalPermissions)) {
+          result.errors.push({
+            entity: 'division_head',
+            id: head.staff_id,
+            error: `permissions mismatch: '${JSON.stringify(existingPermissions)}' vs '${JSON.stringify(canonicalPermissions)}'`
+          });
+          throw new Error(`Division head permissions conflict: ${head.staff_id}`);
+        }
+
         result.reused++;
         continue;
       }
@@ -236,10 +322,33 @@ export function seedCanonicalOrganization(): SeedResult {
       result.inserted++;
     }
 
-    // Seed Specialists (45)
+    // Seed Specialists (45) - check each independently with flexible validation
+    // P1-07: Specialists seeded as active for immediate operational use
+    // In production, staff would follow the appointment->activation lifecycle
     for (const specialist of SPECIALISTS) {
-      const existing = db.query('SELECT 1 FROM staff_agents WHERE staff_id = ?', [specialist.staff_id]);
+      const existing = db.query('SELECT * FROM staff_agents WHERE staff_id = ?', [specialist.staff_id]);
       if (existing.length > 0) {
+        const row = existing[0];
+        // For specialists, validate division_id is correct but be flexible on other fields
+        if (row.division_id !== specialist.division_id) {
+          result.errors.push({
+            entity: 'specialist',
+            id: specialist.staff_id,
+            error: `division_id mismatch: '${row.division_id}' vs '${specialist.division_id}'`
+          });
+          throw new Error(`Specialist division conflict: ${specialist.staff_id}`);
+        }
+
+        // Validate role matches
+        if (row.role !== specialist.role) {
+          result.errors.push({
+            entity: 'specialist',
+            id: specialist.staff_id,
+            error: `role mismatch: '${row.role}' vs '${specialist.role}'`
+          });
+          throw new Error(`Specialist role conflict: ${specialist.staff_id}`);
+        }
+
         result.reused++;
         continue;
       }
@@ -250,7 +359,7 @@ export function seedCanonicalOrganization(): SeedResult {
         specialist.division_id,
         JSON.stringify(['claude', 'hermes']),
         JSON.stringify(['division_memory_access', 'task_participation']),
-        'inactive'
+        'active'
       ]);
       result.inserted++;
     }
@@ -279,7 +388,7 @@ export function seedCanonicalOrganization(): SeedResult {
     // Seed Council Runtime Personas (8 = 4 personas x 2 runtimes)
     for (const persona of COUNCIL_PERSONAS) {
       for (const runtime of ['claude', 'hermes'] as const) {
-        const existing = db.query('SELECT 1 FROM runtime_personas WHERE runtime = ? AND persona_id = ?', [runtime, persona.persona_id]);
+        const existing = db.query('SELECT * FROM runtime_personas WHERE runtime = ? AND persona_id = ?', [runtime, persona.persona_id]);
         if (existing.length === 0) {
           db.runPreparedStatement('insertRuntimePersona', [runtime, persona.persona_id]);
           result.inserted++;
@@ -302,18 +411,23 @@ export function seedCanonicalOrganization(): SeedResult {
         }
       }
     }
+
+    // All inserts succeeded - commit the transaction
+    db.runPreparedStatement('commitTransaction', []);
+    return result;
   } catch (error) {
+    // Transaction failed - rollback all changes
+    db.runPreparedStatement('rollbackTransaction', []);
     result.errors.push({
       entity: 'seed',
       id: 'unknown',
       error: error instanceof Error ? error.message : String(error)
     });
+    return result;
   }
-
-  return result;
 }
 
-// Helper function to run the seed and print results
+// Helper function to run the seed and print results (for programmatic use)
 export function runSeed(): SeedResult {
   console.log('Seeding canonical organization...');
   console.log('  - 11 Council Seats (4 permanent + 7 replaceable)');
@@ -334,6 +448,7 @@ export function runSeed(): SeedResult {
   if (result.errors.length > 0) {
     console.log('\nErrors:');
     result.errors.forEach(e => console.log(`  - ${e.entity} ${e.id}: ${e.error}`));
+    process.exit(1);
   }
 
   return result;

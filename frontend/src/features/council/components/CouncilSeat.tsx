@@ -13,9 +13,6 @@ interface CouncilSeatProps {
   activeSpeakerId?: string | null;
   onClick?: () => void;
   onFocus?: () => void;
-  onKeyDown?: (e: React.KeyboardEvent) => void;
-  tabIndex?: number;
-  isFocused?: boolean;
 }
 
 const getSeatGradient = (seat: CouncilSeat, isActiveSpeaker: boolean) => {
@@ -64,6 +61,7 @@ const CouncilSeatComponent: React.FC<CouncilSeatProps> = ({
   presence,
   activeSpeakerId,
   onClick,
+  onFocus,
 }) => {
   const isActiveSpeaker = activeSpeakerId === seat.seat_id;
   const isVacant = seat.status === 'vacant' || !persona;
@@ -95,6 +93,7 @@ const CouncilSeatComponent: React.FC<CouncilSeatProps> = ({
       <Box
         onClick={onClick}
         onKeyDown={handleKeyDown}
+        onFocus={onFocus}
         tabIndex={onClick ? 0 : -1}
         role={onClick ? 'button' : undefined}
         aria-label={seatAriaLabel}

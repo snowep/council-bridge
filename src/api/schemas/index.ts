@@ -182,9 +182,7 @@ export const ApproveExecutionSchema = z.object({
 });
 export type ApproveExecutionInput = z.infer<typeof ApproveExecutionSchema>;
 
-export const ExecuteExecutionSchema = z.object({
-  result_payload: z.record(z.string(), z.any()).default({}),
-});
+export const ExecuteExecutionSchema = z.object({});
 export type ExecuteExecutionInput = z.infer<typeof ExecuteExecutionSchema>;
 
 export const CancelExecutionSchema = z.object({

@@ -1,7 +1,8 @@
 import { z } from 'zod/v4';
 import { DatabaseInstance } from '../database.js';
 import { AgentService } from './agents.js';
-import { randomUUID } from 'node:crypto';
+
+const COUNCIL_ROOM_ID = 'council-room';
 
 export const SendMessageSchema = z.object({
   sender_id: z.string().min(1).max(255),

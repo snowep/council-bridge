@@ -354,6 +354,16 @@ export interface ApprovalResponse {
   offset: number;
 }
 
+// Discussion state for Phase 4 execution workflow
+export interface DiscussionState {
+  discussion_id: string;
+  status: string;
+  current_speaker_id: string | null;
+  participant_order: string[];
+  completed_turns: string[];
+  current_turn_index: number;
+}
+
 export interface ExecutionHistory {
   history_id: string;
   execution_id: string;

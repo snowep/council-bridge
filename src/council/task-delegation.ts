@@ -1102,8 +1102,13 @@ export function submitDeliverable(
 export function assignReviewer(
   db: DatabaseInstance,
   ctx: OperationContext,
-  input: AssignReviewerInput
+  input: AssignReviewerInput,
+  signal?: AbortSignal
 ): { deliverable_id: string; reviewer_type: string; reviewer_id: string } {
+  // Check abort signal before mutation
+  if (signal?.aborted) {
+    throw new Error('Operation cancelled due to session change or expiry');
+  }
   const identity = requireAuthenticated(ctx);
 
   // Get deliverable and task
@@ -1221,8 +1226,13 @@ export function assignReviewer(
 export function requestRevision(
   db: DatabaseInstance,
   ctx: OperationContext,
-  input: RequestRevisionInput
+  input: RequestRevisionInput,
+  signal?: AbortSignal
 ): { deliverable_id: string; status: string; revision_notes: string } {
+  // Check abort signal before mutation
+  if (signal?.aborted) {
+    throw new Error('Operation cancelled due to session change or expiry');
+  }
   const identity = requireAuthenticated(ctx);
 
   // Get deliverable and task

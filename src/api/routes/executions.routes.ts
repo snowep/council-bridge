@@ -252,13 +252,14 @@ router.post('/approve', asyncHandler(async (req: Request, res: Response) => {
 router.post('/:id/execute', asyncHandler(async (req: Request, res: Response) => {
   const ctx = requireFounder(req);
   const id = getParamId(req.params, 'id');
-  const input = ExecuteExecutionSchema.parse(req.body);
+  // P1-06: result_payload removed - execution result is internally derived
+  ExecuteExecutionSchema.parse(req.body);
 
   if (!id) {
     throw new NotFoundError('Execution ID required');
   }
 
-  const result = executeExecutionRequest(db, ctx, id, input.result_payload ?? {});
+  const result = executeExecutionRequest(db, ctx, id);
 
   res.json({ result });
 }));

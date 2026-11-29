@@ -151,17 +151,33 @@ export function updateDiscussion(db: DatabaseInstance, discussionId: string, upd
   const discussion = getDiscussion(db, discussionId);
   if (!discussion) throw new Error(`Discussion '${discussionId}' not found`);
 
+  const now = updates.updated_at ?? new Date().toISOString();
+
+  // Handle nullable fields that may be explicitly set to null
+  const currentSpeakerId = 'current_speaker_id' in updates ? updates.current_speaker_id : discussion.current_speaker_id;
+  const cancelReason = 'cancel_reason' in updates ? updates.cancel_reason : discussion.cancel_reason;
+  const startedAt = 'started_at' in updates ? updates.started_at : discussion.started_at;
+  const completedAt = 'completed_at' in updates ? updates.completed_at : discussion.completed_at;
+  const founderMessageId = 'founder_message_id' in updates ? updates.founder_message_id : discussion.founder_message_id;
+  const founderMessageContent = 'founder_message_content' in updates ? updates.founder_message_content : discussion.founder_message_content;
+  const status = 'status' in updates ? updates.status : discussion.status;
+  const participantOrder = 'participant_order' in updates ? updates.participant_order : discussion.participant_order;
+  const completedTurns = 'completed_turns' in updates ? updates.completed_turns : discussion.completed_turns;
+  const currentTurnIndex = 'current_turn_index' in updates ? updates.current_turn_index : discussion.current_turn_index;
+
   db.runPreparedStatement('updateDiscussion', [
-    updates.founder_message_id ?? discussion.founder_message_id,
-    updates.founder_message_content ?? discussion.founder_message_content,
-    updates.status ?? discussion.status,
-    JSON.stringify(updates.participant_order ?? discussion.participant_order),
-    JSON.stringify(updates.completed_turns ?? discussion.completed_turns),
-    updates.current_turn_index ?? discussion.current_turn_index,
-    updates.current_speaker_id ?? discussion.current_speaker_id,
-    updates.started_at ?? discussion.started_at,
-    updates.cancel_reason ?? discussion.cancel_reason,
-    updates.completed_at ?? discussion.completed_at,
+    founderMessageId,
+    founderMessageContent,
+    status,
+    JSON.stringify(participantOrder),
+    JSON.stringify(completedTurns),
+    currentTurnIndex,
+    currentSpeakerId,
+    cancelReason,
+    startedAt,
+    completedAt,
+    now,
+    discussion.created_at,
     discussionId,
   ]);
 }
@@ -201,18 +217,21 @@ export function completeTurn(db: DatabaseInstance, discussionId: string, turnId:
   const discussion = getDiscussion(db, discussionId);
   if (!discussion) return;
 
-  const allCompleted = discussion.completed_turns.length + 1 >= discussion.participant_order.length;
+  // Check if this is the last participant
+  const currentIdx = discussion.current_turn_index;
+  const allCompleted = currentIdx + 1 >= discussion.participant_order.length;
   if (allCompleted) {
     updateDiscussion(db, discussionId, {
       status: 'completed',
       completed_at: now,
+      completed_turns: [...discussion.completed_turns, turn.participant_persona_id],
       current_turn_index: -1,
     });
   } else {
     updateDiscussion(db, discussionId, {
-      completed_turns: [...discussion.completed_turns, turn.persona_id],
-      current_turn_index: discussion.current_turn_index + 1,
-      current_speaker_id: discussion.participant_order[discussion.current_turn_index + 1] || null,
+      completed_turns: [...discussion.completed_turns, turn.participant_persona_id],
+      current_turn_index: currentIdx + 1,
+      current_speaker_id: discussion.participant_order[currentIdx + 1] || null,
       status: 'in_turn',
       updated_at: now,
     });

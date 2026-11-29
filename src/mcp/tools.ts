@@ -32,6 +32,19 @@ import { createMessageService } from '../communication/messages.js';
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
+// Phase 4: Discussion Tool Schemas
+
+const GetDiscussionContextSchema = z.object({
+  discussion_id: z.string().min(1).describe('ID of the discussion'),
+});
+
+const SubmitDiscussionResponseSchema = z.object({
+  discussion_id: z.string().min(1).describe('ID of the discussion'),
+  turn_id: z.string().min(1).describe('ID of the turn being completed'),
+  response_content: z.string().min(1).describe('The response content from the runtime'),
+  message_id: z.string().optional().describe('Optional message ID for the response'),
+});
+
 // Phase 1 Communication Tool Schemas (Zod v4)
 const RegisterAgentSchema = z.object({
   agent_id: z.string().min(1).max(255).describe('Unique agent identifier'),
@@ -112,7 +125,6 @@ const GetExecutionHistorySchema = z.object({
 
 const ExecuteExecutionRequestSchema = z.object({
   execution_id: z.string().min(1).max(255).describe('ID of the execution request to execute'),
-  result_payload: z.record(z.string(), z.any()).default({}).describe('Result payload from execution'),
 });
 
 const CancelExecutionRequestSchema = z.object({
@@ -351,12 +363,12 @@ export function registerMcpTools(
     'register_agent',
     'Register a new agent',
     RegisterAgentSchema.shape,
-    createToolHandler(db, getAuthContext, async (db, ctx, args) => {
+    createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
       if (ctx.owner_type !== 'founder') {
         throw new Error('Only Founder can register agents');
       }
       return agentService.registerAgent(args);
-    })
+    }, guardSignal)
   );
 
   // check_inbox - agent can only check own inbox
@@ -485,7 +497,7 @@ export function registerMcpTools(
     'Execute an approved/queued execution request (requester or Founder)',
     ExecuteExecutionRequestSchema.shape,
     createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
-      return executeExecutionRequest(db, ctx, args.execution_id, args.result_payload, signal);
+      return executeExecutionRequest(db, ctx, args.execution_id, signal);
     }, guardSignal)
   );
 
@@ -562,20 +574,20 @@ export function registerMcpTools(
     'assign_deliverable_reviewer',
     'Assign a reviewer to a deliverable',
     AssignDeliverableReviewerSchema.shape,
-    createToolHandler(db, getAuthContext, async (db, ctx, args) => {
+    createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
       const { assignReviewer } = await import('../council/task-delegation.js');
-      return assignReviewer(db, ctx, args);
-    })
+      return assignReviewer(db, ctx, args, signal);
+    }, guardSignal)
   );
 
   mcpServer.tool(
     'request_deliverable_revision',
     'Request revision on a deliverable',
     RequestDeliverableRevisionSchema.shape,
-    createToolHandler(db, getAuthContext, async (db, ctx, args) => {
+    createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
       const { requestRevision } = await import('../council/task-delegation.js');
-      return requestRevision(db, ctx, args);
-    })
+      return requestRevision(db, ctx, args, signal);
+    }, guardSignal)
   );
 
   mcpServer.tool(
@@ -636,5 +648,34 @@ export function registerMcpTools(
       const { getQualityThresholdConfig } = await import('../council/task-delegation.js');
       return getQualityThresholdConfig(db, ctx, args.division_id, args.task_type);
     })
+  );
+
+  // ============================================================
+  // Phase 4: Discussion Tools
+  // ============================================================
+
+  mcpServer.tool(
+    'get_discussion_context',
+    'Get discussion context for execution by a runtime',
+    GetDiscussionContextSchema.shape,
+    createToolHandler(db, getAuthContext, async (db, ctx, args) => {
+      const { getDiscussionForExecution } = await import('../council/discussion-orchestrator.js');
+      const context = getDiscussionForExecution(db, args.discussion_id);
+      if (!context) {
+        throw new Error(`Discussion ${args.discussion_id} not found or not in active turn`);
+      }
+      return context;
+    })
+  );
+
+  mcpServer.tool(
+    'submit_discussion_response',
+    'Submit a response to a discussion turn',
+    SubmitDiscussionResponseSchema.shape,
+    createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
+      const { completeTurn } = await import('../council/discussion-orchestrator.js');
+      await completeTurn(db, args.discussion_id, args.turn_id, args.response_content, args.message_id ?? '');
+      return { success: true, discussion_id: args.discussion_id, turn_id: args.turn_id };
+    }, guardSignal)
   );
 }

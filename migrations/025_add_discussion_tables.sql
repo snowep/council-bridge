@@ -1,7 +1,11 @@
 -- Task 4: Discussion Tables for Council Conversations
 -- Adds tables to track sequential council discussions with runtime execution
+-- Prerequisites: 024 (execution_requests table must exist)
+-- Target Tables: discussions, discussion_turns, discussion_participants, execution_requests
+-- Note: SQLite does not support adding FK constraints via ALTER TABLE.
+-- The discussion_id FK in execution_requests is enforced at application layer (src/council/discussion.ts).
 
--- Discussions table: tracks a Founder-initiated discussion round
+-- 1. Create discussions table first
 CREATE TABLE IF NOT EXISTS discussions (
   discussion_id TEXT PRIMARY KEY,
   founder_message_id TEXT NOT NULL,
@@ -19,11 +23,10 @@ CREATE TABLE IF NOT EXISTS discussions (
   cancel_reason TEXT
 );
 
-CREATE INDEX IF NOT EXISTS idx_discussions_status ON discussions(status);
-CREATE INDEX IF NOT EXISTS idx_discussions_founder_message ON discussions(founder_message_id);
-CREATE INDEX IF NOT EXISTS idx_discussions_created_at ON discussions(created_at DESC);
+-- 2. Add discussion_id column to execution_requests (SQLite limitation: FK must be at table creation)
+ALTER TABLE execution_requests ADD COLUMN discussion_id TEXT;
 
--- Discussion turns table: each turn for each participant
+-- 3. Create discussion_turns table
 CREATE TABLE IF NOT EXISTS discussion_turns (
   turn_id TEXT PRIMARY KEY,
   discussion_id TEXT NOT NULL,
@@ -44,12 +47,7 @@ CREATE TABLE IF NOT EXISTS discussion_turns (
   UNIQUE(discussion_id, turn_number)
 );
 
-CREATE INDEX IF NOT EXISTS idx_discussion_turns_discussion ON discussion_turns(discussion_id);
-CREATE INDEX IF NOT EXISTS idx_discussion_turns_status ON discussion_turns(status);
-CREATE INDEX IF NOT EXISTS idx_discussion_turns_participant ON discussion_turns(participant_persona_id);
-CREATE INDEX IF NOT EXISTS idx_discussion_turns_execution ON discussion_turns(execution_id);
-
--- Discussion participants table: tracks participation status
+-- 4. Create discussion_participants table
 CREATE TABLE IF NOT EXISTS discussion_participants (
   discussion_id TEXT NOT NULL,
   persona_id TEXT NOT NULL,
@@ -65,5 +63,14 @@ CREATE TABLE IF NOT EXISTS discussion_participants (
   FOREIGN KEY (seat_id) REFERENCES council_seats(seat_id) ON DELETE CASCADE
 );
 
+-- 5. Create indexes
+CREATE INDEX IF NOT EXISTS idx_discussions_status ON discussions(status);
+CREATE INDEX IF NOT EXISTS idx_discussions_founder_message ON discussions(founder_message_id);
+CREATE INDEX IF NOT EXISTS idx_discussions_created_at ON discussions(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_execution_requests_discussion ON execution_requests(discussion_id);
+CREATE INDEX IF NOT EXISTS idx_discussion_turns_discussion ON discussion_turns(discussion_id);
+CREATE INDEX IF NOT EXISTS idx_discussion_turns_status ON discussion_turns(status);
+CREATE INDEX IF NOT EXISTS idx_discussion_turns_participant ON discussion_turns(participant_persona_id);
+CREATE INDEX IF NOT EXISTS idx_discussion_turns_execution ON discussion_turns(execution_id);
 CREATE INDEX IF NOT EXISTS idx_discussion_participants_status ON discussion_participants(status);
 CREATE INDEX IF NOT EXISTS idx_discussion_participants_discussion ON discussion_participants(discussion_id);

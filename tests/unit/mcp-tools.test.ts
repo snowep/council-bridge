@@ -184,15 +184,16 @@ describe('MCP Tool Registration - Phase 9 Task 3', () => {
 
       const parsed = parseSSEResponse(response.text);
       const tools = parsed.result.tools;
-      // Phase 1 (6): register_agent, send_message, get_messages, check_inbox, reply_message, list_messages, list_agents
-      // Phase 7/9 (13): create_task_autonomy_level, update_task_autonomy_level, get_task_autonomy_level, list_task_autonomy_levels,
+      // Phase 1 (7): register_agent, send_message, get_messages, check_inbox, reply_message, list_messages, list_agents
+      // Phase 4 (2): get_discussion_context, submit_discussion_response
+      // Phase 7/9 (12): create_task_autonomy_level, update_task_autonomy_level, get_task_autonomy_level, list_task_autonomy_levels,
       // request_execution, get_execution_request, list_execution_requests, execute_execution_request, cancel_execution_request,
       // approve_execution, list_approval_requests, get_execution_history
       // Phase 9 Batch 4 (10): create_deliverable_draft, submit_deliverable, assign_deliverable_reviewer,
       // request_deliverable_revision, resubmit_deliverable, approve_deliverable, reject_deliverable,
       // get_deliverable_history, set_quality_threshold, get_quality_threshold
-      // Total: 29 tools
-      assert.strictEqual(tools.length, 29);
+      // Total: 31 tools
+      assert.strictEqual(tools.length, 31);
     });
   });
 

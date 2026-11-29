@@ -37,6 +37,7 @@ export interface OperationContext {
   runtime: 'claude' | 'hermes';
   permissions?: string[];
   founder_signed?: boolean;
+  resolved_identity?: { owner_type: 'staff' | 'division' | 'seat'; owner_id: string };
 }
 
 export function requireAuthenticated(ctx: OperationContext | null | undefined): OperationContext {
@@ -65,10 +66,16 @@ function getTaskForActor(
 ): Task {
   const task = db.query('SELECT * FROM tasks WHERE task_id = ?', [taskId])[0] as Task | undefined;
   if (!task) throw new Error(`Task '${taskId}' not found`);
-  if (ctx.owner_type === 'founder') return task;
 
-  if (ctx.owner_type === 'staff') {
-    const staff = db.query('SELECT * FROM staff_agents WHERE staff_id = ?', [ctx.owner_id])[0] as StaffAgent | undefined;
+  // If context is runtime, use resolved identity if available
+  const effectiveCtx = ctx.owner_type === 'runtime' && ctx.resolved_identity
+    ? { ...ctx, ...ctx.resolved_identity } as OperationContext
+    : ctx;
+
+  if (effectiveCtx.owner_type === 'founder') return task;
+
+  if (effectiveCtx.owner_type === 'staff') {
+    const staff = db.query('SELECT * FROM staff_agents WHERE staff_id = ?', [effectiveCtx.owner_id])[0] as StaffAgent | undefined;
     if (!staff || staff.status !== 'active') throw new Error('Authorization denied');
     let runtimes: string[];
     try {
@@ -78,28 +85,28 @@ function getTaskForActor(
     }
     if (!runtimes.includes(ctx.runtime)) throw new Error('Authorization denied');
 
-    if (task.assigned_to_type === 'staff' && task.assigned_to_id !== ctx.owner_id) {
+    if (task.assigned_to_type === 'staff' && task.assigned_to_id !== effectiveCtx.owner_id) {
       throw new Error('Staff can only request execution for their own tasks');
     }
     if (task.assigned_to_type === 'division') {
       const membership = db.query(
         'SELECT 1 FROM division_members WHERE division_id = ? AND staff_id = ?',
-        [task.assigned_to_id, ctx.owner_id]
+        [task.assigned_to_id, effectiveCtx.owner_id]
       );
       if (membership.length === 0) throw new Error('Authorization denied');
     }
     return task;
   }
 
-  if (ctx.owner_type === 'division') {
-    const division = db.query('SELECT division_id FROM divisions WHERE division_id = ?', [ctx.owner_id]);
+  if (effectiveCtx.owner_type === 'division') {
+    const division = db.query('SELECT division_id FROM divisions WHERE division_id = ?', [effectiveCtx.owner_id]);
     if (division.length === 0) throw new Error('Authorization denied');
     // Authorization is against CURRENT assignee only - historical creator access removed for security
-    if (task.assigned_to_type === 'division' && task.assigned_to_id === ctx.owner_id) return task;
+    if (task.assigned_to_type === 'division' && task.assigned_to_id === effectiveCtx.owner_id) return task;
     if (task.assigned_to_type === 'staff') {
       const membership = db.query(
         'SELECT 1 FROM division_members WHERE staff_id = ? AND division_id = ?',
-        [task.assigned_to_id, ctx.owner_id]
+        [task.assigned_to_id, effectiveCtx.owner_id]
       );
       if (membership.length > 0) return task;
     }
@@ -155,11 +162,17 @@ function getExecutionForActor(
   const row = db.query('SELECT * FROM execution_requests WHERE execution_id = ?', [executionId])[0] as Record<string, any> | undefined;
   if (!row) throw new Error('Execution request not found');
   const request = toExecutionRequest(row);
-  if (ctx.owner_type === 'founder') return request;
+
+  // If context is runtime, use resolved identity if available
+  const effectiveCtx = ctx.owner_type === 'runtime' && ctx.resolved_identity
+    ? { ...ctx, ...ctx.resolved_identity } as OperationContext
+    : ctx;
+
+  if (effectiveCtx.owner_type === 'founder') return request;
   const canAccess = request.requested_by_type === 'staff'
-    ? ctx.owner_type === 'staff' && request.requested_by_id === ctx.owner_id
+    ? effectiveCtx.owner_type === 'staff' && request.requested_by_id === effectiveCtx.owner_id
     : request.requested_by_type === 'division' &&
-      isDivisionMember(ctx, request.requested_by_id, db);
+      isDivisionMember(effectiveCtx, request.requested_by_id, db);
   if (canAccess) return request;
   throw new Error('Access denied to execution request');
 }
@@ -745,7 +758,6 @@ export function executeExecutionRequest(
   db: DatabaseInstance,
   ctx: OperationContext,
   executionId: string,
-  resultPayload: Record<string, any> = {},
   signal?: AbortSignal
 ): ExecutionRequest {
   const identity = requireAuthenticated(ctx);
@@ -763,7 +775,9 @@ export function executeExecutionRequest(
   }
 
   const now = new Date().toISOString();
-  const executionResult = { success: true, ...resultPayload };
+  // P1-06: Result derived from execution action, not caller-controlled input
+  // This prevents injection of malicious success/failure data
+  const executionResult = { success: true, action: existing.action_payload };
 
   // P1-02: Check abort signal before performing protected changes
   if (signal?.aborted) {

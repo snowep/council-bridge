@@ -1,6 +1,5 @@
 import { z } from 'zod/v4';
 import { DatabaseInstance } from '../database.js';
-import { randomUUID } from 'node:crypto';
 
 export const AgentSchema = z.object({
   agent_id: z.string().min(1).max(255),
@@ -55,6 +54,17 @@ export function createAgentService(dbInstance: DatabaseInstance) {
       return this.registerAgent({
         agent_id: founderId,
         display_name: founderName,
+        runtime: 'claude',
+      });
+    },
+
+    // Register council-room as the broadcast conversation identity
+    registerCouncilRoom(): Agent {
+      const councilRoomId = 'council-room';
+      const councilRoomName = 'Council Room';
+      return this.registerAgent({
+        agent_id: councilRoomId,
+        display_name: councilRoomName,
         runtime: 'claude',
       });
     },
@@ -188,6 +198,17 @@ export function createAgentService(dbInstance: DatabaseInstance) {
       } catch (error) {
         result.errors.push({
           id: 'founder',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+
+      // Ensure council-room exists for broadcast messages
+      try {
+        const councilRoomAgent = this.registerCouncilRoom();
+        result.registered.push(councilRoomAgent.agent_id);
+      } catch (error) {
+        result.errors.push({
+          id: 'council-room',
           error: error instanceof Error ? error.message : String(error),
         });
       }

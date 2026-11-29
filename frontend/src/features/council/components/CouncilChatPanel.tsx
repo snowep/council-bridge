@@ -9,19 +9,28 @@ import {
   Paper,
   Tooltip,
   Chip,
+  LinearProgress,
+  Avatar,
+  Snackbar,
 } from '@mui/material';
 import {
   SendOutlined,
   RefreshOutlined,
   ChatOutlined,
+  Close as CloseIcon,
 } from '@mui/icons-material';
 import { apiClient, getErrorMessage } from '@shared/api/client';
-import type { Message as ApiMessage, CouncilSeat } from '@shared/types/api';
+import type { Message as ApiMessage, CouncilSeat, Persona, DiscussionState } from '@shared/types/api';
 import { transformMessage } from '@features/chat/types';
 import { CouncilMessageBubble } from './CouncilMessageBubble';
 
+// Export DiscussionState type for parent components
+export type { DiscussionState } from '@shared/types/api';
+
 interface CouncilChatPanelProps {
   seats: CouncilSeat[];
+  personas: Persona[];
+  onDiscussionStateChange?: (state: DiscussionState | null) => void;
 }
 
 // Conversation ID for Founder-to-council messaging
@@ -38,16 +47,24 @@ interface Message {
   reply_to?: string | null;
 }
 
-export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => {
+export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({
+  seats,
+  personas,
+  onDiscussionStateChange,
+}) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [discussionState, setDiscussionState] = useState<DiscussionState | null>(null);
+  const [discussionError, setDiscussionError] = useState<string | null>(null);
+  const [messageSent, setMessageSent] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const discussionPollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Transform API message for display
   const formatMessage = useCallback((apiMsg: ApiMessage): Message => {
@@ -79,6 +96,36 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
     }
   }, [formatMessage]);
 
+  // Fetch discussion state
+  const fetchDiscussionState = useCallback(async () => {
+    try {
+      setDiscussionError(null);
+
+      const response = await apiClient.get<{ data: any }>(`/api/discussions/active`);
+      const state = response?.data;
+
+      if (state) {
+        const newState: DiscussionState = {
+          discussion_id: state.discussion_id,
+          status: state.status,
+          current_speaker_id: state.current_speaker_id,
+          participant_order: state.participant_order || [],
+          completed_turns: state.completed_turns || [],
+          current_turn_index: state.current_turn_index ?? -1,
+        };
+        setDiscussionState(newState);
+        onDiscussionStateChange?.(newState);
+      } else {
+        setDiscussionState(null);
+        onDiscussionStateChange?.(null);
+      }
+    } catch (err: any) {
+      console.error('Failed to fetch discussion state:', err);
+      setDiscussionState(null);
+      onDiscussionStateChange?.(null);
+    }
+  }, [onDiscussionStateChange]);
+
   const sendMessage = useCallback(async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     const content = newMessage.trim();
@@ -108,6 +155,10 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
       });
       const realMessage = formatMessage(response);
       setMessages(prev => [...prev.filter(m => m.message_id !== tempId), realMessage]);
+
+      // Create discussion from this founder message
+      await createDiscussion(tempId, content);
+      setMessageSent(true);
     } catch (err: any) {
       setMessages(prev => prev.filter(m => m.message_id !== tempId));
       const msg = getErrorMessage(err, 'Failed to send message');
@@ -117,6 +168,34 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
       setSending(false);
     }
   }, [newMessage, sending, formatMessage]);
+
+  const createDiscussion = useCallback(async (messageId: string, content: string) => {
+    try {
+      const response = await apiClient.post<{ data: any }>(`/api/discussions`, {
+        founder_message_id: messageId,
+        founder_message_content: content,
+      });
+
+      if (response?.data?.discussion_id) {
+        // Fetch updated discussion state
+        await fetchDiscussionState();
+      }
+    } catch (err: any) {
+      const msg = getErrorMessage(err, 'Failed to create discussion');
+      console.error('Failed to create discussion:', err);
+      setDiscussionError(msg);
+    }
+  }, [fetchDiscussionState]);
+
+  // Start discussion round when founder sends first message and discussion is pending
+  const startDiscussion = useCallback(async (discussionId: string) => {
+    try {
+      await apiClient.post<{ data: any }>(`/api/discussions/${discussionId}/start`);
+      await fetchDiscussionState();
+    } catch (err: any) {
+      console.error('Failed to start discussion:', err);
+    }
+  }, [fetchDiscussionState]);
 
   // Polling for new messages - runs continuously until component unmounts
   useEffect(() => {
@@ -141,10 +220,34 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
     };
   }, [fetchMessages]);
 
+  // Polling for discussion state updates
+  useEffect(() => {
+    let isCancelled = false;
+
+    const pollDiscussion = () => {
+      if (isCancelled) return;
+      fetchDiscussionState();
+      if (!isCancelled) {
+        discussionPollRef.current = setTimeout(pollDiscussion, 3000);
+      }
+    };
+
+    pollDiscussion();
+
+    return () => {
+      isCancelled = true;
+      if (discussionPollRef.current) {
+        clearTimeout(discussionPollRef.current);
+        discussionPollRef.current = null;
+      }
+    };
+  }, [fetchDiscussionState]);
+
   // Initial fetch
   useEffect(() => {
     fetchMessages();
-  }, [fetchMessages]);
+    fetchDiscussionState();
+  }, [fetchMessages, fetchDiscussionState]);
 
   // Auto-scroll on new messages
   useEffect(() => {
@@ -153,10 +256,33 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
 
   const handleRetry = () => {
     fetchMessages();
+    fetchDiscussionState();
   };
+
+  // Handle starting discussion when founder sends first message
+  useEffect(() => {
+    if (discussionState?.status === 'pending' && discussionState.current_turn_index === -1 && discussionState.participant_order.length > 0) {
+      startDiscussion(discussionState.discussion_id);
+    }
+  }, [discussionState, startDiscussion]);
+
+  // Notify parent of discussion state changes
+  useEffect(() => {
+    onDiscussionStateChange?.(discussionState);
+  }, [discussionState, onDiscussionStateChange]);
 
   // Calculate active council member count (replaceable seats)
   const activeMemberCount = seats.filter(s => s.status === 'replaceable').length;
+
+  // Get current speaker persona
+  const currentSpeakerPersona = discussionState?.current_speaker_id
+    ? personas.find(p => p.persona_id === discussionState.current_speaker_id)
+    : null;
+
+  // Calculate progress through turns
+  const totalTurns = discussionState?.participant_order.length || 0;
+  const completedCount = discussionState?.completed_turns.length || 0;
+  const isInProgress = discussionState?.status === 'in_turn' || discussionState?.status === 'active';
 
   return (
     <Paper
@@ -185,7 +311,7 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <ChatOutlined color="primary" />
+          <SendOutlined color="primary" />
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
             Council Chat
           </Typography>
@@ -198,6 +324,69 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
           />
         </Box>
       </Box>
+
+      {/* Discussion Progress Bar */}
+      {isInProgress && totalTurns > 0 && (
+        <Box sx={{ px: 2, py: 1, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: 'primary.main',
+              }}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+              {isInProgress && discussionState?.status === 'in_turn'
+                ? `Turn ${completedCount + 1} of ${totalTurns}`
+                : 'Starting discussion...'}
+            </Typography>
+          </Box>
+          <LinearProgress
+            variant={isInProgress ? 'determinate' : 'indeterminate'}
+            value={(completedCount / totalTurns) * 100}
+            sx={{
+              height: 4,
+              borderRadius: 2,
+              '& .MuiLinearProgress-bar': {
+                borderRadius: 2,
+              },
+            }}
+          />
+        </Box>
+      )}
+
+      {/* Active Speaker Indicator */}
+      {isInProgress && currentSpeakerPersona && (
+        <Box
+          sx={{
+            px: 2,
+            py: 1,
+            bgcolor: 'primary.light',
+            borderBottom: 1,
+            borderColor: 'divider',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+          }}
+        >
+          <Avatar
+            sx={{
+              width: 24,
+              height: 24,
+              bgcolor: 'primary.main',
+              fontWeight: 'bold',
+              fontSize: '0.75rem',
+            }}
+          >
+            {currentSpeakerPersona.name.charAt(0).toUpperCase()}
+          </Avatar>
+          <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>
+            Speaking: {currentSpeakerPersona.name}
+          </Typography>
+        </Box>
+      )}
 
       {/* Messages */}
       <Box
@@ -249,6 +438,13 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
         <div ref={messagesEndRef} />
       </Box>
 
+      {/* Discussion Error */}
+      {discussionError && (
+        <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>
+          {discussionError}
+        </Alert>
+      )}
+
       {/* Error during send */}
       {sendError && (
         <Alert severity="error" sx={{ mx: 2, mb: 1 }} onClose={() => setSendError(null)}>
@@ -272,8 +468,9 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
                 onChange={(e) => setNewMessage(e.target.value)}
                 placeholder="Message to council..."
                 disabled={sending}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                onKeyDown={(e: React.KeyboardEvent) => {
+                  // Check keyCode 229 for IME composition (deprecated but necessary for cross-browser IME support)
+                  if (e.key === 'Enter' && !e.shiftKey && (e as any).keyCode !== 229) {
                     e.preventDefault();
                     sendMessage({ preventDefault: () => {} });
                   }
@@ -294,6 +491,24 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
           </Box>
         </form>
       </Box>
+
+      {/* Discussion Started Notification */}
+      <Snackbar
+        open={messageSent}
+        autoHideDuration={4000}
+        onClose={() => setMessageSent(false)}
+        message="Council discussion started!"
+        action={
+          <Button
+            size="small"
+            onClick={() => setMessageSent(false)}
+            sx={{ color: 'white' }}
+          >
+            <CloseIcon />
+          </Button>
+        }
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </Paper>
   );
 };

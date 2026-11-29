@@ -18,7 +18,7 @@ import {
   KeyboardArrowRight,
 } from '@mui/icons-material';
 import { apiClient } from '@shared/api/client';
-import type { CouncilSeat, Persona, RuntimePersonaAssignment } from '@shared/types/api';
+import type { CouncilSeat, Persona, RuntimePersonaAssignment, DiscussionState } from '@shared/types/api';
 import { CouncilChatPanel } from '../components/CouncilChatPanel';
 import { CouncilSeat as CouncilSeatComponent } from '../components/CouncilSeat';
 import type { CouncilPresenceState } from '../components/CouncilPresenceTypes';
@@ -100,38 +100,6 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
   }, [sortedSeats, outerRadius, centerX, centerY]);
 
   const chamberRef = useRef<HTMLDivElement>(null);
-
-  // Handle keyboard navigation
-  const handleKeyDown = (e: React.KeyboardEvent, seatIndex: number) => {
-    const totalSeats = sortedSeats.length;
-    switch (e.key) {
-      case 'ArrowRight':
-      case 'ArrowDown':
-        e.preventDefault();
-        onFocusSeat((seatIndex + 1) % totalSeats);
-        break;
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        e.preventDefault();
-        onFocusSeat((seatIndex - 1 + totalSeats) % totalSeats);
-        break;
-      case 'Enter':
-      case ' ':
-        e.preventDefault();
-        onActivateSeat(sortedSeats[seatIndex]);
-        break;
-      case 'Home':
-        e.preventDefault();
-        onFocusSeat(0);
-        break;
-      case 'End':
-        e.preventDefault();
-        onFocusSeat(totalSeats - 1);
-        break;
-      default:
-        break;
-    }
-  };
 
   // Presence legend with text labels (not color-only)
   const presenceLegendItems = [
@@ -239,9 +207,6 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
               activeSpeakerId={activeSpeakerId}
               onClick={() => onActivateSeat(seat)}
               onFocus={() => onFocusSeat(logicalIndex)}
-              onKeyDown={(e) => handleKeyDown(e, logicalIndex)}
-              tabIndex={isFocused ? 0 : -1}
-              isFocused={isFocused}
             />
           </Box>
         );
@@ -351,9 +316,12 @@ const CouncilPage: React.FC = () => {
   const [seats, setSeats] = useState<SectionState<CouncilSeat[]>>({ data: [], loading: true, error: null });
   const [personas, setPersonas] = useState<SectionState<Persona[]>>({ data: [], loading: true, error: null });
   const [runtimeAssignments, setRuntimeAssignments] = useState<SectionState<RuntimePersonaAssignment[]>>({ data: [], loading: true, error: null });
-  // Active speaker state - will be driven by backend when available (Task 4)
-  const [activeSpeakerId] = useState<string | null>(null);
+  // Active speaker state - driven by backend discussion state
+  const [discussionState, setDiscussionState] = useState<DiscussionState | null>(null);
   const [presenceMap, setPresenceMap] = useState<Record<string, CouncilPresenceState>>({});
+
+  // Derive active speaker from discussion state
+  const activeSpeakerId = discussionState?.current_speaker_id || null;
 
   // Keyboard navigation state
   const [focusedSeatIndex, setFocusedSeatIndex] = useState<number>(0);
@@ -494,7 +462,11 @@ const CouncilPage: React.FC = () => {
       </Box>
 
       {/* Chat Panel */}
-      <CouncilChatPanel seats={seats.data} />
+      <CouncilChatPanel
+        seats={seats.data}
+        personas={personas.data}
+        onDiscussionStateChange={setDiscussionState}
+      />
     </Box>
   );
 };

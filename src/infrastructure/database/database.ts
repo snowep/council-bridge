@@ -47,6 +47,7 @@ export interface DatabaseInstance {
     getSeatById: PreparedStatement;
     listSeats: PreparedStatement;
     updateSeatStatus: PreparedStatement;
+    updateSeatDescription: PreparedStatement;
 
     insertPersona: PreparedStatement;
     getPersonaById: PreparedStatement;
@@ -1019,6 +1020,7 @@ function createDatabase(dbPath?: string): DatabaseInstance {
       permission_grants     TEXT NOT NULL DEFAULT '[]',
       error_message         TEXT,
       result_payload        TEXT,
+      discussion_id         TEXT,
       started_at            TEXT,
       completed_at          TEXT,
       created_at            TEXT NOT NULL DEFAULT (datetime('now')),
@@ -1455,7 +1457,7 @@ function createDatabase(dbPath?: string): DatabaseInstance {
 
     updateDiscussion: db.prepare(`
       UPDATE discussions
-      SET founder_message_id = ?, founder_message_content = ?, status = ?, participant_order = ?, completed_turns = ?, current_turn_index = ?, current_speaker_id = ?, created_at = ?, cancel_reason = ?, started_at = ?, completed_at = ?, updated_at = datetime('now')
+      SET founder_message_id = ?, founder_message_content = ?, status = ?, participant_order = ?, completed_turns = ?, current_turn_index = ?, current_speaker_id = ?, cancel_reason = ?, started_at = ?, completed_at = ?, updated_at = ?, created_at = COALESCE(created_at, ?)
       WHERE discussion_id = ?
     `) as PreparedStatement,
 
@@ -1562,6 +1564,11 @@ function createDatabase(dbPath?: string): DatabaseInstance {
     getSeatById: db.prepare('SELECT * FROM council_seats WHERE seat_id = ?'),
     listSeats: db.prepare('SELECT * FROM council_seats ORDER BY seat_id'),
     updateSeatStatus: db.prepare("UPDATE council_seats SET status = ?, updated_at = datetime('now') WHERE seat_id = ?"),
+    updateSeatDescription: db.prepare(`
+      UPDATE council_seats
+      SET description = ?, status = ?, is_founder = ?, updated_at = datetime('now')
+      WHERE seat_id = ?
+    `),
 
     insertPersona: db.prepare(`
       INSERT INTO personas (persona_id, seat_id, name, description, traits)

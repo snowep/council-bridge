@@ -22,6 +22,43 @@ export interface AuthContext {
   generation?: number;  // P1-06: Optional generation for stale session detection
   founder_signed?: boolean;
   client_ip?: string;
+  // For runtime identity: the resolved persona_id or staff_id
+  // This allows operations to authorize against the actual operator identity
+  resolved_identity?: { owner_type: 'staff' | 'division' | 'seat'; owner_id: string };
+}
+
+/**
+ * Resolve runtime identity to the associated persona/operator identity.
+ * Runtime credentials are bound to either staff (via staff_runtime_personas)
+ * or personas/seats (via runtime_personas), which represent the actual
+ * operator that the runtime is acting on behalf of.
+ */
+export function resolveRuntimeIdentity(
+  db: DatabaseInstance,
+  runtime: 'claude' | 'hermes'
+): { owner_type: 'staff' | 'division' | 'seat'; owner_id: string } | null {
+  // First check staff_runtime_personas (staff agents)
+  const staffPersona = db.stmt.getStaffRuntimePersonas.get(runtime) as { staff_id: string } | undefined;
+  if (staffPersona && staffPersona.staff_id) {
+    return { owner_type: 'staff', owner_id: staffPersona.staff_id };
+  }
+
+  // Then check runtime_personas (personas/seats)
+  const runtimePersona = db.stmt.getRuntimePersonas.get(runtime) as { persona_id: string } | undefined;
+  if (runtimePersona && runtimePersona.persona_id) {
+    // Look up the seat for this persona
+    const persona = db.stmt.getPersonaById.get(runtimePersona.persona_id) as { seat_id: string } | undefined;
+    if (persona && persona.seat_id) {
+      // Check if the seat is the founder seat
+      const seat = db.stmt.getSeatById.get(persona.seat_id) as { is_founder: number } | undefined;
+      if (seat?.is_founder) {
+        return { owner_type: 'division', owner_id: 'founder' };
+      }
+      return { owner_type: 'seat', owner_id: persona.seat_id };
+    }
+  }
+
+  return null;
 }
 
 export function requirePermission(

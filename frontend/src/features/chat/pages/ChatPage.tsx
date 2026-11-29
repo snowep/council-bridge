@@ -470,8 +470,9 @@ export default function ChatPage() {
                     maxRows={4}
                     size="small"
                     disabled={sending}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
+                    onKeyDown={(e: React.KeyboardEvent) => {
+                      // Check keyCode 229 for IME composition (deprecated but necessary for cross-browser IME support)
+                      if (e.key === 'Enter' && !e.shiftKey && (e as any).keyCode !== 229) {
                         e.preventDefault();
                         sendMessage(e);
                       }

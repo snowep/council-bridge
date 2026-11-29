@@ -617,17 +617,18 @@ initDb().then(async () => {
   setDbInstance(db);
   setDbSessionStore(db);
 
-  // Register Founder as the canonical communication identity
+  // Register Founder and Council-Room as canonical communication identities
   try {
     const { createAgentService } = await import('./communication/agents.js');
     const agentService = createAgentService(db);
     agentService.registerFounder();
-    console.log('🔐 Founder agent registered in identity registry');
+    agentService.registerCouncilRoom();
+    console.log('🔐 Founder and Council-Room agents registered in identity registry');
   } catch (e: any) {
     if (e.message?.includes('already exists')) {
-      console.log('[init] Founder agent already registered');
+      console.log('[init] Founder/Council-Room agents already registered');
     } else {
-      console.log('[init] Founder registration:', e.message);
+      console.log('[init] Agent registration:', e.message);
     }
   }
 
