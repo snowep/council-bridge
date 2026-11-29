@@ -6,7 +6,7 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDatabase, DatabaseInstance, closeDatabase, setDatabaseInstance, stmt } from '../../src/database.js';
 import { setDbSessionStore } from '../../src/auth/session.js';
-import { generateIdentityCredential, hashIdentityCredential, insertIdentityCredential, revokeIdentityCredential } from '../../src/auth/identity-credentials.js';
+import { generateIdentityCredential, hashIdentityCredential, insertIdentityCredential, revokeIdentityCredential, validateIdentityCredential } from '../../src/auth/identity-credentials.js';
 import { initializeFounderKeys } from '../../src/auth/founder.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -65,24 +65,18 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
 
   describe('Anonymous session provisioning rejection via validateIdentityCredential', () => {
     it('should reject credential validation for missing token', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       const result = validateIdentityCredential(db, '', 'staff');
       assert.strictEqual(result.valid, false, 'Empty token should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_MISSING');
     });
 
     it('should reject credential validation for invalid token format', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       const result = validateIdentityCredential(db, 'invalid-token', 'staff');
       assert.strictEqual(result.valid, false, 'Invalid token should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_INVALID');
     });
 
     it('should reject credential validation for non-existent credential', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       // Generate a credential but don't store it
       const cred = generateIdentityCredential('staff', 'staff-001', 'claude');
 
@@ -143,8 +137,6 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     });
 
     it('should accept valid Staff credential and return principal', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       const result = validateIdentityCredential(db, staffToken, 'staff');
       assert.strictEqual(result.valid, true, 'Valid staff credential should be accepted');
       assert.ok(result.principal, 'Principal should be returned');
@@ -154,8 +146,6 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     });
 
     it('should accept valid Division credential and return principal', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       const result = validateIdentityCredential(db, divisionToken, 'division');
       assert.strictEqual(result.valid, true, 'Valid division credential should be accepted');
       assert.strictEqual(result.principal?.type, 'division');
@@ -163,8 +153,6 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     });
 
     it('should accept valid Seat credential and return principal', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       const result = validateIdentityCredential(db, seatToken, 'seat');
       assert.strictEqual(result.valid, true, 'Valid seat credential should be accepted');
       assert.strictEqual(result.principal?.type, 'seat');
@@ -175,16 +163,12 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
       // Revoke the staff credential
       revokeIdentityCredential(db, 'cred_staff_staff-001');
 
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       const result = validateIdentityCredential(db, staffToken, 'staff');
       assert.strictEqual(result.valid, false, 'Revoked credential should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_REVOKED');
     });
 
     it('should reject credential with wrong identity type', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       // Try to use division credential for staff session
       const result = validateIdentityCredential(db, divisionToken, 'staff');
       assert.strictEqual(result.valid, false, 'Wrong identity type should be rejected');
@@ -192,8 +176,6 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     });
 
     it('should reject expired credential', async () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       // Create a credential that's already expired (expires_in_past = -1000 ms)
       const expiredCred = generateIdentityCredential('staff', 'staff-001', 'claude');
       // Override expiry to be in the past
@@ -225,8 +207,6 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
       process.env.AUTH_MODE = 'production';
       process.env.SESSION_SECRET = 'test-secret-key-for-unit-tests-at-least-32-chars-long';
 
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
-
       // Simulate what the route should do: validate credential before creating session
       const anonymousToken = '';
       const result = validateIdentityCredential(db, anonymousToken, 'staff');
@@ -238,7 +218,6 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
 
   describe('Credential misuse scenarios', () => {
     it('should detect identity mismatch when credential owner differs from request', () => {
-      const { validateIdentityCredential } = require('../../src/auth/identity-credentials.js');
 
       // Create credential for staff-001
       const cred = generateIdentityCredential('staff', 'staff-001', 'claude');

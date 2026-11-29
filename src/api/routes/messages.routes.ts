@@ -3,14 +3,24 @@
 
 import { Router, Request, Response } from 'express';
 import { createMessageService } from '../../communication/messages.js';
-import { getDatabase } from '../../database.js';
-import { authMiddleware, getAuthContext, requireAuth } from '../middleware/authentication.js';
+import { createAgentService } from '../../communication/agents.js';
+import { authMiddleware, requireAuth } from '../middleware/authentication.js';
 import { asyncHandler, ValidationError, NotFoundError } from '../middleware/error-handler.js';
 import { SendMessageSchema, ListConversationsSchema, ListMessagesInConversationSchema } from '../schemas/index.js';
 
 const router = Router();
 import { databaseInstance as db } from '../../database.js';
-import { createAgentService } from '../../communication/agents.js';
+import rateLimit from 'express-rate-limit';
+
+// Rate limiting for message operations (prevents spam/flooding)
+const messageRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 messages per minute max
+  message: { error: 'Too many messages sent', code: 'MESSAGE_RATE_LIMITED' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 const agentService = createAgentService(db);
 const messageService = createMessageService(db, agentService);
 
@@ -50,7 +60,11 @@ router.get('/:conversationId', asyncHandler(async (req: Request, res: Response) 
     throw new ValidationError('Conversation ID required', { conversationId });
   }
 
-  const allMessages = messageService.checkInbox(ctx.owner_id, conversationId);
+  // Special case: council-room is a broadcast conversation
+  // Treat it as messages to/from founder (system-wide announcements)
+  const effectiveConversationId = conversationId === 'council-room' ? 'founder' : conversationId;
+
+  const allMessages = messageService.checkInbox(ctx.owner_id, effectiveConversationId);
 
   // Check if user is part of this conversation
   const isParticipant = allMessages.some(m =>
@@ -66,7 +80,7 @@ router.get('/:conversationId', asyncHandler(async (req: Request, res: Response) 
 
   // Mark as read (only for first page)
   if (offset === 0) {
-    messageService.markAsRead(ctx.owner_id, conversationId);
+    messageService.markAsRead(ctx.owner_id, effectiveConversationId);
   }
 
   // Set X-Total-Count header for pagination
@@ -75,8 +89,8 @@ router.get('/:conversationId', asyncHandler(async (req: Request, res: Response) 
   res.json({ messages, total_count: allMessages.length, limit, offset });
 }));
 
-// POST /api/messages - Send a message
-router.post('/', asyncHandler(async (req: Request, res: Response) => {
+// POST /api/messages - Send a message (rate limited)
+router.post('/', messageRateLimit, asyncHandler(async (req: Request, res: Response) => {
   const ctx = requireAuth(req);
   const input = SendMessageSchema.parse(req.body);
 

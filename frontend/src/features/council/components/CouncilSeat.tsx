@@ -5,29 +5,6 @@ import type { CouncilPresenceState } from './CouncilPresenceTypes';
 import { CouncilMemberAvatar } from './CouncilMemberAvatar';
 import { CouncilPresenceIndicator } from './CouncilPresenceIndicator';
 
-// Inject keyframes once globally
-if (typeof window !== 'undefined' && !document.getElementById('council-seat-keyframes')) {
-  const style = document.createElement('style');
-  style.id = 'council-seat-keyframes';
-  style.textContent = `
-    @keyframes speaker-pulse {
-      0% { transform: scale(1); opacity: 0.8; }
-      50% { transform: scale(1.15); opacity: 0.4; }
-      100% { transform: scale(1.3); opacity: 0; }
-    }
-    @keyframes speaker-blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
-    }
-    @keyframes pulse-ring {
-      0% { box-shadow: 0 0 0 0 var(--pulse-color), 0 0 8px var(--pulse-color); }
-      70% { box-shadow: 0 0 0 10px transparent, 0 0 8px var(--pulse-color); }
-      100% { box-shadow: 0 0 0 0 transparent, 0 0 8px var(--pulse-color); }
-    }
-  `;
-  document.head.appendChild(style);
-}
-
 interface CouncilSeatProps {
   seat: CouncilSeat;
   persona?: Persona;
@@ -35,6 +12,10 @@ interface CouncilSeatProps {
   presence?: CouncilPresenceState;
   activeSpeakerId?: string | null;
   onClick?: () => void;
+  onFocus?: () => void;
+  onKeyDown?: (e: React.KeyboardEvent) => void;
+  tabIndex?: number;
+  isFocused?: boolean;
 }
 
 const getSeatGradient = (seat: CouncilSeat, isActiveSpeaker: boolean) => {
@@ -98,10 +79,25 @@ const CouncilSeatComponent: React.FC<CouncilSeatProps> = ({
   const seatShadow = getSeatShadow(seat, isActiveSpeaker);
   const seatBorder = getSeatBorder(seat, isActiveSpeaker);
 
+  // Generate accessible seat name
+  const seatAriaLabel = `${seat.name}${persona ? `, ${persona.name}` : ''}${isVacant ? ', vacant' : ''}, seat ${seat.seat_id}${isActiveSpeaker ? ', active speaker' : ''}`;
+
+  // Handle keyboard interaction
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick?.();
+    }
+  };
+
   return (
-    <Tooltip title={`${seat.name}${persona ? ` — ${persona.name}` : ''}${isVacant ? ' (Vacant)' : ''}`}>
+    <Tooltip title={seatAriaLabel}>
       <Box
         onClick={onClick}
+        onKeyDown={handleKeyDown}
+        tabIndex={onClick ? 0 : -1}
+        role={onClick ? 'button' : undefined}
+        aria-label={seatAriaLabel}
         sx={{
           position: 'absolute',
           transform: 'translate(-50%, -50%)',
@@ -111,6 +107,11 @@ const CouncilSeatComponent: React.FC<CouncilSeatProps> = ({
           '&:hover': {
             transform: 'translate(-50%, -50%) scale(1.05)',
             zIndex: 10,
+          },
+          outline: 'none',
+          '&:focus-visible': {
+            outline: `2px solid ${seat.is_founder ? '#ce93d8' : '#81d4fa'}`,
+            outlineOffset: '2px',
           },
         }}
       >
@@ -290,4 +291,3 @@ const CouncilSeatComponent: React.FC<CouncilSeatProps> = ({
 };
 
 export { CouncilSeatComponent as CouncilSeat };
-

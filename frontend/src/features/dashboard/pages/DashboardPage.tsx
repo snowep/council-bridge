@@ -494,7 +494,29 @@ export default function DashboardPage() {
                           <Box sx={{ flex: 1 }}>
                             <Typography variant="body2" component="span">{item.title}</Typography>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Chip label={config.label} size="small" color={config.color as any} variant="outlined" />
+                              <Tooltip title={config.label} arrow>
+                                <Chip
+                                  label={config.label}
+                                  size="small"
+                                  variant="outlined"
+                                  color={config.color as any}
+                                  sx={{
+                                    fontSize: '0.75rem',
+                                    height: 20,
+                                    '& .MuiChip-label': { fontWeight: 600 },
+                                  }}
+                                  icon={
+                                    <Box
+                                      sx={{
+                                        width: 6,
+                                        height: 6,
+                                        borderRadius: '50%',
+                                        bgcolor: config.color,
+                                      }}
+                                    />
+                                  }
+                                />
+                              </Tooltip>
                               <Typography variant="caption" color="text.secondary">{item.time}</Typography>
                             </Box>
                           </Box>
@@ -770,6 +792,39 @@ interface StatCardProps {
 function StatCard({ stat, onRetry }: StatCardProps) {
   const { label, value, secondary, icon, color, loading, error, emptyAction, onClick } = stat;
 
+  // Keyboard handler for accessibility
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
+  // Extract pending count from secondary (e.g., "3 of 5 total" -> 3)
+  const getPendingCount = (secondaryStr: string): number => {
+    const match = secondaryStr.match(/(\d+) of/);
+    return match ? parseInt(match[1], 10) : 0;
+  };
+
+  // Color-safe status text (not color-only)
+  const getStatusText = (count: number, total: number) => {
+    if (total === 0) return 'None';
+    if (count === 0) return `0 of ${total} pending`;
+    return `${count} of ${total} pending`;
+  };
+
+  // Get status indicator color based on value and theme color
+  const getStatusColor = (val: number, themeColor: string) => {
+    if (val <= 0) return '#9e9e9e';
+    if (themeColor === 'warning') return '#ff6b00';
+    if (themeColor === 'info') return '#0288d1';
+    return '#4caf50';
+  };
+
+  const pendingCount = getPendingCount(secondary);
+  const statusText = getStatusText(pendingCount, pendingCount || value);
+  const statusColor = getStatusColor(value, color);
+
   if (loading) {
     return (
       <Card
@@ -784,6 +839,10 @@ function StatCard({ stat, onRetry }: StatCardProps) {
           cursor: 'pointer',
         }}
         onClick={onClick}
+        onKeyDown={handleKeyDown}
+        tabIndex={0}
+        role="button"
+        aria-label={`${label} card: loading`}
       >
         <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
           <Typography variant="body2" color="text.secondary" gutterBottom>{label}</Typography>
@@ -808,6 +867,10 @@ function StatCard({ stat, onRetry }: StatCardProps) {
           cursor: 'pointer',
         }}
         onClick={onClick}
+        onKeyDown={handleKeyDown}
+        tabIndex={0}
+        role="button"
+        aria-label={`${label} card: error - ${error}`}
       >
         <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', justifyContent: 'center', textAlign: 'center', p: 2 }}>
           <ErrorOutlined fontSize="large" color="error" sx={{ mb: 1 }} />
@@ -832,6 +895,10 @@ function StatCard({ stat, onRetry }: StatCardProps) {
         cursor: 'pointer',
       }}
       onClick={onClick}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role="button"
+      aria-label={`${label}: ${value} ${statusText}`}
     >
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
@@ -845,13 +912,36 @@ function StatCard({ stat, onRetry }: StatCardProps) {
               alignItems: 'center',
               justifyContent: 'center',
             }}
+            aria-hidden="true"
           >
             {icon}
           </Box>
           <Box sx={{ flex: 1 }}>
             <Typography variant="body2" color="text.secondary" gutterBottom>{label}</Typography>
-            <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>{value}</Typography>
-            <Typography variant="caption" color="text.secondary">{secondary}</Typography>
+            <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }} aria-label={`${value} ${label.toLowerCase()}`}>{value}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              {/* Status indicator: icon + text (not color-only) */}
+              <Chip
+                label={statusText}
+                size="small"
+                variant="outlined"
+                color={value > 0 ? 'success' : 'default'}
+                sx={{ fontSize: '0.75rem', height: 20 }}
+                icon={
+                  <Box
+                    sx={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      bgcolor: statusColor,
+                    }}
+                  />
+                }
+              />
+              {secondary && (
+                <Typography variant="caption" color="text.secondary">{secondary}</Typography>
+              )}
+            </Box>
           </Box>
         </Box>
         {emptyAction && (

@@ -5,6 +5,7 @@ import {
   Button,
   Skeleton,
   Box,
+  Chip,
 } from '@mui/material';
 import { RefreshOutlined, Add, ErrorOutlined } from '@mui/icons-material';
 import type { ReactNode } from 'react';
@@ -22,6 +23,7 @@ interface StatCardProps {
   onRetry: () => void;
 }
 
+// Accessible StatCard with keyboard support and color-safe status indicators
 export default function StatCard({
   label,
   value,
@@ -34,6 +36,27 @@ export default function StatCard({
   onClick,
   onRetry
 }: StatCardProps) {
+  // Keyboard handler for accessibility
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
+  // Extract pending count from secondary (e.g., "3 of 5 total" -> 3)
+  const getPendingCount = (secondaryStr: string): number => {
+    const match = secondaryStr.match(/(\d+) of/);
+    return match ? parseInt(match[1], 10) : 0;
+  };
+
+  // Color-safe status text (not color-only)
+  const getStatusText = (count: number, total: number) => {
+    if (total === 0) return 'None';
+    if (count === 0) return `0 of ${total} pending`;
+    return `${count} of ${total} pending`;
+  };
+
   if (loading) {
     return (
       <Card
@@ -46,8 +69,13 @@ export default function StatCard({
           transition: 'transform 0.2s ease, box-shadow 0.2s ease',
           '&:hover': { transform: 'translateY(-2px)', boxShadow: 4 },
           cursor: 'pointer',
+          position: 'relative',
         }}
         onClick={onClick}
+        onKeyDown={handleKeyDown}
+        tabIndex={0}
+        role="button"
+        aria-label={`${label} card: loading`}
       >
         <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
           <Typography variant="body2" color="text.secondary" gutterBottom>{label}</Typography>
@@ -72,6 +100,10 @@ export default function StatCard({
           cursor: 'pointer',
         }}
         onClick={onClick}
+        onKeyDown={handleKeyDown}
+        tabIndex={0}
+        role="button"
+        aria-label={`${label} card: error - ${error}`}
       >
         <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', justifyContent: 'center', textAlign: 'center', p: 2 }}>
           <ErrorOutlined fontSize="large" color="error" sx={{ mb: 1 }} />
@@ -82,6 +114,9 @@ export default function StatCard({
       </Card>
     );
   }
+
+  const pendingCount = getPendingCount(secondary);
+  const statusText = getStatusText(pendingCount, pendingCount || value);
 
   return (
     <Card
@@ -96,6 +131,10 @@ export default function StatCard({
         cursor: 'pointer',
       }}
       onClick={onClick}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role="button"
+      aria-label={`${label}: ${value} ${label.toLowerCase()}, ${statusText}`}
     >
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
@@ -109,13 +148,48 @@ export default function StatCard({
               alignItems: 'center',
               justifyContent: 'center',
             }}
+            aria-hidden="true"
           >
             {icon}
           </Box>
           <Box sx={{ flex: 1 }}>
             <Typography variant="body2" color="text.secondary" gutterBottom>{label}</Typography>
-            <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>{value}</Typography>
-            <Typography variant="caption" color="text.secondary">{secondary}</Typography>
+            <Typography
+              variant="h4"
+              sx={{ fontWeight: 700, mb: 0.5 }}
+              aria-label={`${value} ${label.toLowerCase()}`}
+            >
+              {value}
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              {/* Status indicator: icon + text (not color-only) */}
+              <Chip
+                label={getStatusText(pendingCount, pendingCount || 1)}
+                size="small"
+                variant="outlined"
+                color={value > 0 ? 'success' : 'default'}
+                sx={{ fontSize: '0.75rem', height: 20 }}
+                icon={
+                  <Box
+                    sx={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      bgcolor: value > 0
+                        ? color === 'warning'
+                          ? '#ff6b00'
+                          : color === 'info'
+                            ? '#0288d1'
+                            : '#4caf50'
+                        : '#9e9e9e',
+                    }}
+                  />
+                }
+              />
+              {secondary && (
+                <Typography variant="caption" color="text.secondary">{secondary}</Typography>
+              )}
+            </Box>
           </Box>
         </Box>
         {emptyAction && (

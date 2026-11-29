@@ -79,7 +79,7 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
     }
   }, [formatMessage]);
 
-  const sendMessage = useCallback(async (e: React.FormEvent<HTMLFormElement>) => {
+  const sendMessage = useCallback(async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     const content = newMessage.trim();
     if (!content || sending) return;
@@ -118,23 +118,25 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
     }
   }, [newMessage, sending, formatMessage]);
 
-  // Polling for new messages
+  // Polling for new messages - runs continuously until component unmounts
   useEffect(() => {
-    if (pollRef.current) {
-      clearTimeout(pollRef.current);
-    }
+    let isCancelled = false;
 
     const poll = () => {
+      if (isCancelled) return;
       fetchMessages(false);
-      // Poll every 5 seconds (shorter interval for live meeting feel)
-      pollRef.current = setTimeout(poll, 5000);
+      if (!isCancelled) {
+        pollRef.current = setTimeout(poll, 5000);
+      }
     };
 
     poll();
 
     return () => {
+      isCancelled = true;
       if (pollRef.current) {
         clearTimeout(pollRef.current);
+        pollRef.current = null;
       }
     };
   }, [fetchMessages]);
@@ -262,7 +264,7 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
               <TextField
                 fullWidth
                 multiline
-                rows={1}
+                minRows={1}
                 maxRows={4}
                 size="small"
                 variant="outlined"
@@ -273,15 +275,10 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({ seats }) => 
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    sendMessage(new Event('submit') as unknown as React.FormEvent<HTMLFormElement>);
+                    sendMessage({ preventDefault: () => {} });
                   }
                 }}
                 sx={{ flex: 1 }}
-                slotProps={{
-                  input: {
-                    'aria-label': 'Message input',
-                  },
-                }}
               />
             </Tooltip>
             <Button

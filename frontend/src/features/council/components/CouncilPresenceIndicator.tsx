@@ -10,19 +10,7 @@ interface CouncilPresenceIndicatorProps {
   pulse?: boolean;
 }
 
-// Inject keyframes once globally
-if (typeof window !== 'undefined' && !document.getElementById('presence-indicator-keyframes')) {
-  const style = document.createElement('style');
-  style.id = 'presence-indicator-keyframes';
-  style.textContent = `
-    @keyframes pulse-ring {
-      0% { box-shadow: 0 0 0 0 var(--pulse-color), 0 0 8px var(--pulse-color); }
-      70% { box-shadow: 0 0 0 10px transparent, 0 0 8px var(--pulse-color); }
-      100% { box-shadow: 0 0 0 0 transparent, 0 0 8px var(--pulse-color); }
-    }
-  `;
-  document.head.appendChild(style);
-}
+const keyfamesId = 'council-keyframes';
 
 export const CouncilPresenceIndicator: React.FC<CouncilPresenceIndicatorProps> = ({
   state,
@@ -30,8 +18,35 @@ export const CouncilPresenceIndicator: React.FC<CouncilPresenceIndicatorProps> =
   showLabel = false,
   pulse = true,
 }) => {
+  // Inject CSS keyframes once (SSR-safe)
+  React.useEffect(() => {
+    if (typeof document === 'undefined' || document.getElementById(keyfamesId)) {
+      return;
+    }
+    const style = document.createElement('style');
+    style.id = keyfamesId;
+    style.textContent = `
+      @keyframes pulse-ring {
+        0% { box-shadow: 0 0 0 0 var(--pulse-color), 0 0 8px var(--pulse-color); }
+        70% { box-shadow: 0 0 0 10px transparent, 0 0 8px var(--pulse-color); }
+        100% { box-shadow: 0 0 0 0 transparent, 0 0 8px var(--pulse-color); }
+      }
+      @keyframes speaker-pulse {
+        0% { transform: scale(1); opacity: 0.8; }
+        50% { transform: scale(1.15); opacity: 0.4; }
+        100% { transform: scale(1.3); opacity: 0; }
+      }
+      @keyframes speaker-blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+    `;
+    document.head.appendChild(style);
+  }, []);
+
   const config = PRESENCE_CONFIG[state];
   const shouldPulse = pulse && config.pulse;
+  const color = config.color;
 
   const sizeMap = {
     small: { dot: 8, chipHeight: 20, fontSize: '0.6rem' },
@@ -49,15 +64,15 @@ export const CouncilPresenceIndicator: React.FC<CouncilPresenceIndicatorProps> =
             width: s.dot,
             height: s.dot,
             borderRadius: '50%',
-            backgroundColor: state === 'vacant' ? 'transparent' : config.color,
-            boxShadow: state === 'vacant' ? 'none' : (shouldPulse ? `0 0 0 0 ${config.color}, 0 0 8px ${config.color}` : `0 0 4px ${config.color}`),
+            backgroundColor: state === 'vacant' ? 'transparent' : color,
+            boxShadow: state === 'vacant' ? 'none' : (shouldPulse ? `0 0 0 0 ${color}, 0 0 8px ${color}` : `0 0 4px ${color}`),
             animation: shouldPulse ? 'pulse-ring 1.5s ease-out infinite' : 'none',
             flexShrink: 0,
             border: state === 'vacant' ? '2px solid rgba(255,255,255,0.3)' : 'none',
             backgroundImage: state === 'vacant'
               ? 'repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(255,255,255,0.1) 4px, rgba(255,255,255,0.1) 8px)'
               : 'none',
-            '--pulse-color': config.color,
+            '--pulse-color': color,
           }}
         />
       </Tooltip>
@@ -73,10 +88,10 @@ export const CouncilPresenceIndicator: React.FC<CouncilPresenceIndicatorProps> =
         sx={{
           height: s.chipHeight,
           fontSize: s.fontSize,
-          borderColor: config.color,
-          color: config.color,
+          borderColor: color,
+          color: color,
           '& .MuiChip-label': { fontWeight: 600 },
-          '& .MuiChip-icon': { color: config.color },
+          '& .MuiChip-icon': { color: color },
         }}
         icon={
           <Box
@@ -84,9 +99,9 @@ export const CouncilPresenceIndicator: React.FC<CouncilPresenceIndicatorProps> =
               width: s.dot,
               height: s.dot,
               borderRadius: '50%',
-              backgroundColor: config.color,
+              backgroundColor: color,
               animation: shouldPulse ? 'pulse-ring 1.5s ease-out infinite' : 'none',
-              '--pulse-color': config.color,
+              '--pulse-color': color,
             }}
           />
         }
