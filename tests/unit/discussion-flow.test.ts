@@ -3,7 +3,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
 import express from 'express';
 import request from 'supertest';
-import { createDatabase, DatabaseInstance, closeDatabase, setDatabaseInstance, stmt } from '../../src/database.js';
+import { createDatabase, DatabaseInstance, closeDatabase, setDatabaseInstance } from '../../src/database.js';
 import { setDbSessionStore, generateSessionToken } from '../../src/auth/session.js';
 import { authMiddleware } from '../../src/auth/index.js';
 import discussionRoutes from '../../src/api/routes/discussion.routes.js';

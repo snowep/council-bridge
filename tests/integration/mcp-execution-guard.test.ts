@@ -2,7 +2,7 @@
 // Phase 10: Full integration tests for runtime execution guard at MCP boundary
 // Focus on HTTP-level integration with Express/supertest
 
-import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';

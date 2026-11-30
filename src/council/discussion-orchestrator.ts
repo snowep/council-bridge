@@ -262,7 +262,7 @@ export interface ExecuteTurnParams {
 
 export async function executeTurn(
   db: DatabaseInstance,
-  { discussionId, turnId, executionId, runtime }: ExecuteTurnParams
+  { discussionId, turnId, executionId, runtime: _runtime }: ExecuteTurnParams
 ): Promise<void> {
   const turn = db.query('SELECT * FROM discussion_turns WHERE turn_id = ?', [turnId])[0];
   if (!turn) throw new Error(`Turn ${turnId} not found`);

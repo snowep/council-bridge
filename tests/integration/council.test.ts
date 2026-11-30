@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createDatabase, DatabaseInstance } from '../../src/database.js';
-import { createCouncilService, CouncilService, CouncilSeat, Persona, Constitution, FounderApproval, Candidate, FounderDeliberation, FounderVote, Meeting, MeetingPhase, PrimaryIdea, BrainstormRecord, Challenge, Defense, Synthesis, Reassessment, Evaluation, EvaluationCriteria } from '../../src/council.js';
-import { initializeCouncil, createDefaultConstitution, FOUNDING_MEMBERS, VACANT_SEATS, RUNTIMES } from '../../scripts/seed/initialize-council.ts';
+import { createCouncilService, CouncilService, CouncilSeat, Persona, Constitution, FounderApproval, Candidate, FounderDeliberation, FounderVote, Meeting, MeetingPhase, PrimaryIdea } from '../../src/council.js';
+import { initializeCouncil, createDefaultConstitution, RUNTIMES } from '../../scripts/seed/initialize-council.ts';
 import { randomUUID } from 'node:crypto';
 
 let testDbInstance: DatabaseInstance;
@@ -2117,7 +2117,7 @@ describe('Phase 3: P2 - New Tests', () => {
     // Meeting status is now 'closed' via completeMeetingPhase('closure')
 
     // Scores must match criteria names: "Cultural Impact" -> cultural_impact, "Creative Output" -> creative_output
-    const evaluation = council.submitEvaluation({
+    council.submitEvaluation({
       id: randomUUID(),
       meeting_id: meeting.meeting_id,
       evaluator_seat_id: 'seat-01',
