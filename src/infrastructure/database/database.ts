@@ -393,6 +393,8 @@ function createDatabase(dbPath?: string): DatabaseInstance {
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       traits TEXT NOT NULL DEFAULT '',
+      role TEXT NOT NULL DEFAULT '',
+      objective TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (seat_id) REFERENCES council_seats(seat_id) ON DELETE CASCADE
@@ -403,13 +405,6 @@ function createDatabase(dbPath?: string): DatabaseInstance {
       persona_id TEXT NOT NULL,
       PRIMARY KEY (runtime, persona_id),
       FOREIGN KEY (persona_id) REFERENCES personas(persona_id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS staff_runtime_personas (
-      runtime TEXT NOT NULL,
-      staff_id TEXT NOT NULL,
-      PRIMARY KEY (runtime, staff_id),
-      FOREIGN KEY (staff_id) REFERENCES staff_agents(staff_id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS constitutions (
@@ -432,7 +427,6 @@ function createDatabase(dbPath?: string): DatabaseInstance {
     );
 
     CREATE INDEX IF NOT EXISTS idx_personas_seat ON personas(seat_id);
-    CREATE INDEX IF NOT EXISTS idx_runtime_personas_runtime ON runtime_personas(runtime);
     CREATE INDEX IF NOT EXISTS idx_founder_approvals_version ON founder_approvals(constitution_version);
 
     -- Phase 3: Council Formation, Meetings, Evaluation
@@ -840,6 +834,15 @@ function createDatabase(dbPath?: string): DatabaseInstance {
 
     CREATE INDEX IF NOT EXISTS idx_staff_agents_division ON staff_agents(division_id);
     CREATE INDEX IF NOT EXISTS idx_staff_agents_status ON staff_agents(status);
+
+    CREATE TABLE IF NOT EXISTS staff_runtime_personas (
+      runtime TEXT NOT NULL,
+      staff_id TEXT NOT NULL,
+      PRIMARY KEY (runtime, staff_id),
+      FOREIGN KEY (staff_id) REFERENCES staff_agents(staff_id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_staff_runtime_personas_runtime ON staff_runtime_personas(runtime);
 
     CREATE TABLE IF NOT EXISTS division_members (
       division_id    TEXT NOT NULL,
@@ -1441,6 +1444,43 @@ function createDatabase(dbPath?: string): DatabaseInstance {
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_participants_status ON discussion_participants(status)`).run();
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_discussion_participants_discussion ON discussion_participants(discussion_id)`).run();
 
+  // Task 4: Execution claims table for runtime dispatch (created after discussion tables exist)
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS execution_claims (
+      claim_id TEXT PRIMARY KEY,
+      discussion_id TEXT NOT NULL,
+      turn_id TEXT NOT NULL,
+      persona_id TEXT NOT NULL,
+      runtime_id TEXT NOT NULL,
+      runtime_session_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at INTEGER NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (discussion_id) REFERENCES discussions(discussion_id) ON DELETE CASCADE,
+      FOREIGN KEY (turn_id) REFERENCES discussion_turns(turn_id) ON DELETE CASCADE,
+      FOREIGN KEY (persona_id) REFERENCES personas(persona_id) ON DELETE CASCADE
+    )
+  `).run();
+
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_execution_claims_discussion ON execution_claims(discussion_id)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_execution_claims_turn ON execution_claims(turn_id)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_execution_claims_persona ON execution_claims(persona_id)`).run();
+  db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_claims_token_hash ON execution_claims(token_hash)`).run();
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_execution_claims_expires_at ON execution_claims(expires_at)`).run();
+
+  // Runtime personas table and index (created after personas table exists)
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS runtime_personas (
+      runtime TEXT NOT NULL,
+      persona_id TEXT NOT NULL,
+      PRIMARY KEY (runtime, persona_id),
+      FOREIGN KEY (persona_id) REFERENCES personas(persona_id) ON DELETE CASCADE
+    )
+  `).run();
+
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_runtime_personas_runtime ON runtime_personas(runtime)`).run();
+
   const stmt = {
     insertAgent: db.prepare(`
       INSERT INTO agents (id, agent_id, display_name, runtime, created_at, updated_at)
@@ -1498,6 +1538,23 @@ function createDatabase(dbPath?: string): DatabaseInstance {
     deleteDiscussionParticipants: db.prepare('DELETE FROM discussion_participants WHERE discussion_id = ?') as PreparedStatement,
 
     getDiscussionParticipantStatus: db.prepare('SELECT status FROM discussion_participants WHERE discussion_id = ? AND persona_id = ?') as PreparedStatement,
+
+    // Execution claims persistence for runtime dispatch
+    insertExecutionClaim: db.prepare(`
+      INSERT INTO execution_claims (claim_id, discussion_id, turn_id, persona_id, runtime_id, runtime_session_id, token_hash, expires_at, consumed_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, datetime('now'))
+    `) as PreparedStatement,
+
+    getExecutionClaimByToken: db.prepare(`
+      SELECT * FROM execution_claims
+      WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > strftime('%s', 'now') * 1000
+    `) as PreparedStatement,
+
+    getExecutionClaimById: db.prepare('SELECT * FROM execution_claims WHERE claim_id = ?') as PreparedStatement,
+
+    consumeExecutionClaim: db.prepare(`
+      UPDATE execution_claims SET consumed_at = datetime('now') WHERE claim_id = ? AND consumed_at IS NULL AND expires_at > strftime('%s', 'now') * 1000
+    `) as PreparedStatement,
     insertAgentFromStaff: db.prepare(`
       INSERT OR IGNORE INTO agents (id, agent_id, display_name, runtime, created_at, updated_at)
       SELECT ?, staff_id, name, json_extract(runtime_instances, '$[0]'), datetime('now'), datetime('now')

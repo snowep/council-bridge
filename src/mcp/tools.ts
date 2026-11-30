@@ -11,7 +11,7 @@ declare global {
 }
 import { z } from 'zod/v4';
 import { DatabaseInstance } from '../database.js';
-import { OperationContext } from '../council/operations.js';
+import { OperationContext, requireAuthenticated } from '../council/operations.js';
 import {
   createTaskAutonomyLevel,
   listTaskAutonomyLevels,
@@ -24,13 +24,75 @@ import {
   listExecutionRequests,
   listApprovalRequests,
   executeExecutionRequest,
-  cancelExecutionRequest,
-  requireAuthenticated
+  cancelExecutionRequest
 } from '../council/operations.js';
 import { createAgentService } from '../communication/agents.js';
 import { createMessageService } from '../communication/messages.js';
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+
+/**
+ * Resolve the effective sender identity for message operations.
+ * For runtime principals, use the resolved_identity (the actual operator Persona/Seat/Staff).
+ * For other owner types, use the owner_id directly.
+ * For seat personas, look up the persona_id from the seat to get the agent_id.
+ */
+function resolveMessageSender(db: DatabaseInstance, ctx: OperationContext): string {
+  requireAuthenticated(ctx);
+
+  // Founder uses their owner_id (founder)
+  if (ctx.owner_type === 'founder') {
+    return ctx.owner_id;
+  }
+
+  // Runtime: use resolved_identity if available (the actual operator persona/seat)
+  if (ctx.owner_type === 'runtime') {
+    // If we have a resolved identity (seat, staff, or division), use that
+    if (ctx.resolved_identity) {
+      // For seat personas, look up the persona_id from the seat
+      if (ctx.resolved_identity.owner_type === 'seat') {
+        const seatId = ctx.resolved_identity.owner_id;
+        // Query personas table to find the persona for this seat
+        const persona = db.query(
+          'SELECT persona_id FROM personas WHERE seat_id = ?',
+          [seatId]
+        )[0] as { persona_id: string } | undefined;
+        if (!persona) {
+          throw new Error(`No persona found for seat ${seatId}`);
+        }
+        return persona.persona_id; // e.g., persona-jobs
+      }
+      // For staff/division, use the owner_id directly (staff_id)
+      return ctx.resolved_identity.owner_id;
+    }
+    // Fallback: no resolved identity, deny
+    throw new Error('Runtime has no resolved operator identity for messaging');
+  }
+
+  // Seat: look up persona_id from the seat
+  if (ctx.owner_type === 'seat') {
+    const persona = db.query(
+      'SELECT persona_id FROM personas WHERE seat_id = ?',
+      [ctx.owner_id]
+    )[0] as { persona_id: string } | undefined;
+    if (!persona) {
+      throw new Error(`No persona found for seat ${ctx.owner_id}`);
+    }
+    return persona.persona_id;
+  }
+
+  // Staff: use owner_id directly (staff_id is the agent_id)
+  if (ctx.owner_type === 'staff') {
+    return ctx.owner_id;
+  }
+
+  // Division: use owner_id directly
+  if (ctx.owner_type === 'division') {
+    return ctx.owner_id;
+  }
+
+  throw new Error(`Cannot resolve sender identity for owner_type: ${ctx.owner_type}`);
+}
 
 // Phase 4: Discussion Tool Schemas
 
@@ -327,11 +389,21 @@ export function registerMcpTools(
     'Send a message to another agent',
     SendMessageSchema.shape,
     createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
-      // Verify sender identity matches authenticated context
-      if (ctx.owner_type !== 'founder' && args.sender_id !== ctx.owner_id) {
-        throw new Error('Sender ID must match authenticated identity');
+      // Check abort signal before proceeding
+      if (signal?.aborted) {
+        throw new Error('Execution cancelled due to session change or expiry');
       }
-      return messageService.sendMessage(args);
+
+      // Resolve the sender identity based on authenticated context
+      const resolvedSenderId = resolveMessageSender(db, ctx);
+
+      // Override args.sender_id with resolved identity (caller cannot override)
+      const messageArgs = {
+        ...args,
+        sender_id: resolvedSenderId
+      };
+
+      return messageService.sendMessage(messageArgs);
     }, guardSignal)
   );
 
@@ -468,10 +540,10 @@ export function registerMcpTools(
     'request_execution',
     'Request task execution (creates execution request with autonomy level)',
     RequestExecutionSchema.shape,
-    createToolHandler(db, getAuthContext, async (db, ctx, args) => {
+    createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
       // Authorization handled by service layer (getTaskForActor)
-      return requestExecution(db, ctx, args);
-    })
+      return requestExecution(db, ctx, args, signal);
+    }, guardSignal)
   );
 
   mcpServer.tool(
@@ -659,8 +731,8 @@ export function registerMcpTools(
     'Get discussion context for execution by a runtime',
     GetDiscussionContextSchema.shape,
     createToolHandler(db, getAuthContext, async (db, ctx, args) => {
-      const { getDiscussionForExecution } = await import('../council/discussion-orchestrator.js');
-      const context = getDiscussionForExecution(db, args.discussion_id);
+      const { getDiscussionContextForActor } = await import('../council/discussion-orchestrator.js');
+      const context = getDiscussionContextForActor(db, ctx, args.discussion_id);
       if (!context) {
         throw new Error(`Discussion ${args.discussion_id} not found or not in active turn`);
       }
@@ -673,9 +745,14 @@ export function registerMcpTools(
     'Submit a response to a discussion turn',
     SubmitDiscussionResponseSchema.shape,
     createToolHandlerWithSignal(db, getAuthContext, async (db, ctx, args, signal) => {
-      const { completeTurn } = await import('../council/discussion-orchestrator.js');
-      await completeTurn(db, args.discussion_id, args.turn_id, args.response_content, args.message_id ?? '');
-      return { success: true, discussion_id: args.discussion_id, turn_id: args.turn_id };
+      const { submitDiscussionResponse } = await import('../council/discussion-orchestrator.js');
+      const result = await submitDiscussionResponse(db, ctx, {
+        discussion_id: args.discussion_id,
+        turn_id: args.turn_id,
+        response_content: args.response_content,
+        message_id: args.message_id
+      }, signal);
+      return result;
     }, guardSignal)
   );
 }

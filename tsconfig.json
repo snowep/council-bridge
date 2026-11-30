@@ -1,4 +1,3 @@
-
 {
 
   "compilerOptions": {
@@ -24,4 +23,3 @@
   "include": ["src/**/*.ts"]
 
 }
-

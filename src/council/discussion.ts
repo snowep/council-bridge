@@ -190,7 +190,7 @@ export function startDiscussion(db: DatabaseInstance, discussionId: string): Dis
   const now = new Date().toISOString();
   const updated = {
     ...discussion,
-    status: 'active' as DiscussionStatus,
+    status: 'in_turn' as DiscussionStatus,
     started_at: now,
     current_turn_index: 0,
     current_speaker_id: discussion.participant_order[0] || null,
@@ -232,7 +232,7 @@ export function completeTurn(db: DatabaseInstance, discussionId: string, turnId:
       completed_turns: [...discussion.completed_turns, turn.participant_persona_id],
       current_turn_index: currentIdx + 1,
       current_speaker_id: discussion.participant_order[currentIdx + 1] || null,
-      status: 'in_turn',
+      status: 'active',
       updated_at: now,
     });
   }

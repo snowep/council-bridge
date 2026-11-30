@@ -459,7 +459,8 @@ export function listTaskAutonomyLevels(
 export function requestExecution(
   db: DatabaseInstance,
   ctx: OperationContext,
-  input: RequestExecutionInput
+  input: RequestExecutionInput,
+  signal?: AbortSignal
 ): ExecutionRequest {
   const identity = requireAuthenticated(ctx);
   const task = getTaskForActor(db, identity, input.task_id);
@@ -468,6 +469,11 @@ export function requestExecution(
 
   if (!isAutonomyLevel(level)) {
     throw new Error(`Invalid autonomy level: ${level}`);
+  }
+
+  // P1-02: Check abort signal before starting the transaction
+  if (signal?.aborted) {
+    throw new Error('Execution cancelled due to session change or expiry');
   }
 
   const executionId = db.generateId();
@@ -499,6 +505,11 @@ export function requestExecution(
 
   db.runPreparedStatement('beginTransaction', []);
   try {
+    // P1-02: Check abort signal again before inserting records
+    if (signal?.aborted) {
+      throw new Error('Execution cancelled due to session change or expiry');
+    }
+
     db.runPreparedStatement('insertExecutionRequest', [
       request.execution_id, request.task_id, request.requested_by_type,
       request.requested_by_id, request.autonomy_level, request.action_description,
@@ -523,6 +534,12 @@ export function requestExecution(
       approvalRequestId ?? null, JSON.stringify(request.permission_grants),
       null, null, request.requested_by_type, request.requested_by_id, null, null,
     ]);
+
+    // P1-02: Check cancellation before commit
+    if (signal?.aborted) {
+      throw new Error('Execution cancelled due to session change or expiry');
+    }
+
     db.runPreparedStatement('commitTransaction', []);
   } catch (error) {
     db.runPreparedStatement('rollbackTransaction', []);

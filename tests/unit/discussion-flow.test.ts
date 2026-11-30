@@ -3,8 +3,8 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
 import express from 'express';
 import request from 'supertest';
-import { createDatabase, DatabaseInstance, closeDatabase, setDatabaseInstance, setDbSessionStore } from '../../src/database.js';
-import { generateSessionToken, startSessionCleanupInterval, stopSessionCleanupInterval } from '../../src/auth/session.js';
+import { createDatabase, DatabaseInstance, closeDatabase, setDatabaseInstance, stmt } from '../../src/database.js';
+import { setDbSessionStore, generateSessionToken } from '../../src/auth/session.js';
 import { authMiddleware } from '../../src/auth/index.js';
 import discussionRoutes from '../../src/api/routes/discussion.routes.js';
 import { randomUUID } from 'node:crypto';
@@ -16,16 +16,22 @@ describe('Discussion Flow - Phases 3 & 4', () => {
   let founderToken: string;
 
   before(async () => {
-    // Set production auth mode for tests
-    process.env.AUTH_MODE = 'production';
-    process.env.SESSION_SECRET = 'test-secret-32-characters-minimum-length';
+    // Set auth mode for tests
+    process.env.SESSION_SECRET = 'test-secret-key-for-unit-tests-at-least-32-chars-long';
 
     db = createDatabase(':memory:');
 
     // Set the database instance for routes that import databaseInstance directly
     setDatabaseInstance(db);
-    // Enable database-backed session storage for production mode
+    // Enable database-backed session storage
     setDbSessionStore(db);
+
+    // Create founder token directly (bypasses auth endpoint which requires founder signature)
+    founderToken = generateSessionToken({
+      owner_type: 'founder',
+      owner_id: 'founder',
+      runtime: 'claude'
+    });
 
     app = express();
     app.use(express.json());
@@ -34,12 +40,6 @@ describe('Discussion Flow - Phases 3 & 4', () => {
     app.use('/api/discussions', authMiddleware, discussionRoutes);
 
     server = app.listen(0);
-
-    // Generate founder token
-    const founderRes = await request(server)
-      .post('/api/auth/session')
-      .send({ owner_type: 'founder', owner_id: 'founder', runtime: 'claude' });
-    founderToken = founderRes.body.session_token;
   });
 
   after(() => {
