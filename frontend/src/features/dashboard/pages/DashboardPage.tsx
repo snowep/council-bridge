@@ -30,16 +30,7 @@ import {
   Tabs,
   Tab,
   Paper,
-  Stack,
   LinearProgress,
-  Avatar,
-  TableContainer,
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  IconButton,
 } from '@mui/material';
 import {
   RefreshOutlined,
@@ -56,15 +47,9 @@ import {
   DashboardOutlined,
   History,
   PendingActions,
-  CheckCircle,
-  Cancel,
   MeetingRoom,
   Schedule,
   Speed,
-  Warning,
-  Error as ErrorIcon,
-  MoreVert,
-  AutoAwesome,
 } from '@mui/icons-material';
 import { apiClient, getErrorMessage } from '@shared/api/client';
 import { useNavigate } from 'react-router-dom';
@@ -191,7 +176,7 @@ export default function DashboardPage() {
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>('success');
 
   // Tab state for progressive disclosure
-  const [activeTab, setActiveTab] = useState<'overview' | 'activity' | 'actions'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'activity' | 'actions' | 'council'>('overview');
 
   // Dialog states
   const [createDivisionDialogOpen, setCreateDivisionDialogOpen] = useState(false);
@@ -202,8 +187,6 @@ export default function DashboardPage() {
   // Meeting state for live council view
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [meetingPhases, setMeetingPhases] = useState<Record<string, MeetingPhase[]>>({});
-  const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
-  const [meetingLoading, setMeetingLoading] = useState(false);
 
   // Form states
   const [divisionForm, setDivisionForm] = useState<DivisionForm>({ name: '', description: '' });
@@ -284,6 +267,22 @@ export default function DashboardPage() {
     ]);
     setLastRefreshed(new Date());
   }, [fetchSection]);
+
+  // Fetch phases for in-progress meetings
+  useEffect(() => {
+    const inProgressMeetings = meetings.filter(m => m.status === 'in_progress');
+    inProgressMeetings.forEach(async (meeting) => {
+      try {
+        const res = await apiClient.get<{ phases: MeetingPhase[] }>(`/api/meetings/${meeting.meeting_id}/phases`);
+        setMeetingPhases(prev => ({
+          ...prev,
+          [meeting.meeting_id]: Array.isArray(res?.phases) ? res.phases : [],
+        }));
+      } catch (err) {
+        console.error(`Failed to fetch phases for meeting ${meeting.meeting_id}:`, err);
+      }
+    });
+  }, [meetings]);
 
   const handleRetry = (section: keyof typeof loading) => {
     fetchSection(section);
@@ -865,6 +864,134 @@ export default function DashboardPage() {
                 <Link href="/organization" underline="hover" variant="caption">
                   Need more? Visit Organization page for full management
                 </Link>
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'council' && (
+            <Card elevation={1}>
+              <CardContent>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                  <Typography variant="h6" sx={{ fontWeight: 600 }}>Live Council Meetings</Typography>
+                  <Button size="small" variant="outlined" startIcon={<Add />} onClick={() => navigate('/meetings?create')}>
+                    New Meeting
+                  </Button>
+                </Box>
+                {loading.meetings ? (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    {[1, 2, 3].map(i => (
+                      <Skeleton key={i} variant="rectangular" height={72} width="100%" />
+                    ))}
+                  </Box>
+                ) : meetings.length > 0 ? (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {meetings.map((meeting) => {
+                      const inProgressPhases = meetingPhases[meeting.meeting_id]?.filter(p => p.status === 'in_progress') || [];
+                      const currentPhase = inProgressPhases[0];
+                      const completedPhases = meetingPhases[meeting.meeting_id]?.filter(p => p.status === 'completed').length || 0;
+                      const totalPhases = meetingPhases[meeting.meeting_id]?.length || 0;
+
+                      return (
+                        <Paper key={meeting.meeting_id} elevation={0} variant="outlined" sx={{ p: 2 }}>
+                          <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+                            <Box sx={{ flex: '0 0 56px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <MeetingRoom sx={{ fontSize: 32, color: meeting.status === 'in_progress' ? 'primary.main' : 'text.secondary' }} />
+                            </Box>
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                                <Box>
+                                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                                    {meeting.title}
+                                  </Typography>
+                                  <Typography variant="caption" color="text.secondary">
+                                    #{meeting.number} • {meeting.meeting_id.slice(0, 8)}
+                                  </Typography>
+                                </Box>
+                                <Chip
+                                  label={meeting.status}
+                                  size="small"
+                                  color={
+                                    meeting.status === 'in_progress' ? 'primary' :
+                                    meeting.status === 'completed' ? 'success' :
+                                    meeting.status === 'scheduled' ? 'info' : 'default'
+                                  }
+                                  variant="outlined"
+                                />
+                              </Box>
+                              {meeting.agenda && (
+                                <Typography variant="body2" color="text.secondary" sx={{ mb: 1, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                  {meeting.agenda}
+                                </Typography>
+                              )}
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                                {meeting.status === 'in_progress' && currentPhase && (
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Speed sx={{ fontSize: 18, color: 'primary.main' }} />
+                                    <Box>
+                                      <Typography variant="caption" color="text.secondary">Current Phase</Typography>
+                                      <Typography variant="body2" sx={{ fontWeight: 500, textTransform: 'capitalize' }}>
+                                        {currentPhase.phase.replace(/_/g, ' ')}
+                                      </Typography>
+                                    </Box>
+                                  </Box>
+                                )}
+                                {totalPhases > 0 && (
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Schedule sx={{ fontSize: 18, color: 'text.secondary' }} />
+                                    <Typography variant="caption" color="text.secondary">
+                                      {completedPhases}/{totalPhases} phases complete
+                                    </Typography>
+                                  </Box>
+                                )}
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                  <Tooltip title={`Created ${new Date(meeting.created_at).toLocaleString()}`}>
+                                    <Schedule sx={{ fontSize: 18, color: 'text.secondary' }} />
+                                  </Tooltip>
+                                  <Typography variant="caption" color="text.secondary">
+                                    {new Date(meeting.created_at).toLocaleDateString()}
+                                  </Typography>
+                                </Box>
+                              </Box>
+                            </Box>
+                            <Box sx={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-end' }}>
+                              {meeting.status === 'in_progress' && (
+                                <Button variant="contained" startIcon={<Visibility />} onClick={() => navigate(`/meetings/${meeting.meeting_id}`)}>
+                                  Join Meeting
+                                </Button>
+                              )}
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={() => navigate(`/meetings/${meeting.meeting_id}`)}
+                              >
+                                View Details
+                              </Button>
+                            </Box>
+                          </Box>
+                          {currentPhase && (
+                            <LinearProgress
+                              variant="determinate"
+                              value={(completedPhases / totalPhases) * 100}
+                              sx={{ mt: 2, height: 4, borderRadius: 2 }}
+                              color="primary"
+                            />
+                          )}
+                        </Paper>
+                      );
+                    })}
+                  </Box>
+                ) : (
+                  <Box sx={{ py: 6, textAlign: 'center' }}>
+                    <MeetingRoom sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />
+                    <Typography variant="h6" color="text.secondary" gutterBottom>No meetings yet</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ display: 'block', mb: 3, maxWidth: 320, mx: 'auto' }}>
+                      Schedule a council meeting to start structured deliberation with your agents.
+                    </Typography>
+                    <Button variant="contained" startIcon={<Add />} size="large" onClick={() => navigate('/meetings?create')}>
+                      Create First Meeting
+                    </Button>
+                  </Box>
+                )}
               </CardContent>
             </Card>
           )}
