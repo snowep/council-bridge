@@ -143,7 +143,7 @@ export class MigrationRegistry {
 
     // Parse type from comments
     let type: MigrationType = 'alter_additive';
-    if (content.includes('Table rebuild') || content.includes('DROP TABLE') || content.includes('RENAME TO')) {
+    if (content.includes('Table rebuild') || content.includes('RENAME TO')) {
       type = 'table_rebuild';
     }
 
@@ -154,17 +154,12 @@ export class MigrationRegistry {
       targetTables.push(...targetTablesMatch[1].split(',').map(t => t.trim()).filter(t => t));
     }
 
-    // For table_rebuild type, extract target tables from CREATE TABLE and ALTER TABLE statements
+    // For table_rebuild type, extract target tables from RENAME TO statements
     if (type === 'table_rebuild') {
-      // Match CREATE TABLE tablename and ALTER TABLE tablename
-      const createMatches = content.matchAll(/CREATE\s+TABLE\s+(\w+)/gi);
-      for (const match of createMatches) {
-        if (!targetTables.includes(match[1])) {
-          targetTables.push(match[1]);
-        }
-      }
-      const alterMatches = content.matchAll(/ALTER\s+TABLE\s+(\w+)/gi);
-      for (const match of alterMatches) {
+      // Extract target tables from ALTER TABLE ... RENAME TO <final_table>
+      // The pattern is: CREATE TABLE temp -> ALTER ... RENAME TO final
+      const renameToMatches = content.matchAll(/ALTER[ \t]+TABLE[ \t]+\w+[ \t]+RENAME[ \t]+TO[ \t]+(\w+)/gi);
+      for (const match of renameToMatches) {
         if (!targetTables.includes(match[1])) {
           targetTables.push(match[1]);
         }

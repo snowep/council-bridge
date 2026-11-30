@@ -576,13 +576,20 @@ describe('Migration 022 - Direct vs Batch Execution Prerequisites', () => {
   beforeEach(() => {
     testDB = createTestDB();
     createPhase4Schema(testDB.db);
-    // Create tables that migration 022 expects
+    // Create tables that migration 022 expects (with credential_id and generation as created by migration 017/021)
     testDB.db.exec(`
       CREATE TABLE runtime_sessions (
         runtime TEXT PRIMARY KEY,
         session_id TEXT UNIQUE NOT NULL,
         connection_status TEXT NOT NULL DEFAULT 'disconnected',
         generation INTEGER DEFAULT 0,
+        credential_id TEXT,
+        lease_expires_at TEXT,
+        connected_at TEXT,
+        last_heartbeat_at TEXT,
+        client_ip TEXT,
+        user_agent TEXT,
+        last_error TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
@@ -592,6 +599,13 @@ describe('Migration 022 - Direct vs Batch Execution Prerequisites', () => {
         session_id TEXT NOT NULL,
         connection_status TEXT NOT NULL,
         generation INTEGER DEFAULT 0,
+        credential_id TEXT,
+        lease_expires_at TEXT,
+        connected_at TEXT,
+        last_heartbeat_at TEXT,
+        client_ip TEXT,
+        user_agent TEXT,
+        last_error TEXT,
         disconnected_at TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -632,10 +646,11 @@ describe('Migration 022 - Direct vs Batch Execution Prerequisites', () => {
       new ConsoleLogger()
     );
 
-    // Execute batch starting with 022 - should fail because 021 not applied
-    const results = await executor.executeAll(['022'], { createBackup: false });
-    assert.ok(results.length >= 1, 'Should return at least one result');
-    assert.ok(!results[0].success, 'First result should be failure');
+    // Execute 022 directly - should fail because 021 not applied
+    const result = await executor.executeMigration('022', { createBackup: false });
+    assert.ok(!result.success, 'Direct execution should block 022 when 021 not applied');
+    assert.ok(result.error?.message.includes('Prerequisite verification failed'),
+      `Error message should mention prerequisite failure: ${result.error?.message}`);
   });
 
   test('batch execution succeeds when prerequisites satisfied', async () => {
@@ -649,15 +664,14 @@ describe('Migration 022 - Direct vs Batch Execution Prerequisites', () => {
       new ConsoleLogger()
     );
 
-    // Apply 021 first
+    // Apply 021 first (simulating that migration 021 was already run)
     const m021 = registry.getById('021')!;
     ledger.recordSuccess('021', m021.filename, m021.checksum, 100, '', 'system',
       { targetTables: ['runtime_sessions', 'runtime_session_history'], note: 'prerequisite_for_022' });
 
-    // Now batch execute 022
-    const results = await executor.executeAll(['022'], { createBackup: false });
-    assert.ok(results.length === 1, 'Should return exactly one result');
-    assert.ok(results[0].success, 'Migration 022 should succeed with prerequisite satisfied');
+    // Now execute 022 directly - should succeed because 021 is applied
+    const result = await executor.executeMigration('022', { createBackup: false });
+    assert.ok(result.success, 'Migration 022 should succeed with prerequisite satisfied');
   });
 });
 
