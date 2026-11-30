@@ -193,9 +193,9 @@ export default function DashboardPage() {
         }
         case 'pendingCounts': {
           // P3-01: Fetch authorized pending counts from server-side aggregates
-          const res = await apiClient.get<{ pending_approvals: number }>('/api/approvals/pending-count');
+          const res = await apiClient.get<{ pending_count: number }>('/api/approvals/pending-count');
           const execRes = await apiClient.get<{ pending_count: number }>('/api/executions/pending-count');
-          setPendingApprovalsCount(res?.pending_approvals ?? 0);
+          setPendingApprovalsCount(res?.pending_count ?? 0);
           setPendingExecutionsCount(execRes?.pending_count ?? 0);
           break;
         }
@@ -481,6 +481,7 @@ export default function DashboardPage() {
                       >
                         <ListItemButton
                           onClick={() => item.href && navigate(item.href)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (item.href) navigate(item.href); }}}
                           aria-label={item.href ? item.title : undefined}
                           sx={{
                             px: 1,
@@ -565,7 +566,7 @@ export default function DashboardPage() {
               ))}
             </Box>
             <Divider sx={{ my: 2 }} />
-            <Link underline="hover" onClick={() => navigate('/organization')} variant="caption">
+            <Link href="/organization" underline="hover" variant="caption">
               Need more? Visit Organization page for full management
             </Link>
           </CardContent>
@@ -585,7 +586,6 @@ export default function DashboardPage() {
                 onChange={(e) => setDivisionForm(prev => ({ ...prev, name: e.target.value }))}
                 required
                 placeholder="Enter division name"
-                autoFocus
               />
               <TextField
                 fullWidth
@@ -622,7 +622,6 @@ export default function DashboardPage() {
                 onChange={(e) => setStaffForm(prev => ({ ...prev, name: e.target.value }))}
                 required
                 placeholder="Enter staff member name"
-                autoFocus
               />
               <TextField
                 fullWidth
@@ -678,7 +677,6 @@ export default function DashboardPage() {
                 onChange={(e) => setTaskForm(prev => ({ ...prev, title: e.target.value }))}
                 required
                 placeholder="Enter task title"
-                autoFocus
               />
               <TextField
                 fullWidth
@@ -765,6 +763,7 @@ export default function DashboardPage() {
         autoHideDuration={6000}
         onClose={() => setSnackbarOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        aria-live="polite"
       >
         <Alert severity={snackbarSeverity} sx={{ width: '100%' }} onClose={() => setSnackbarOpen(false)}>
           {snackbarMessage}

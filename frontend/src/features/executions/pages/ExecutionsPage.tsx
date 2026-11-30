@@ -179,8 +179,8 @@ export default function ExecutionsPage() {
         apiClient.get<any>(`/api/executions/${executionId}`),
         apiClient.get<any>(`/api/executions/${executionId}/history`).catch(() => ({ data: [] })),
       ]);
-      setSelectedExecution(detailRes);
-      setExecutionHistory(Array.isArray(historyRes) ? historyRes : historyRes.data || []);
+      setSelectedExecution(detailRes.execution);
+setExecutionHistory(historyRes.history ?? []);
     } catch (err: any) {
       console.error('Failed to fetch execution detail:', err);
     } finally {
@@ -310,7 +310,7 @@ export default function ExecutionsPage() {
         </Box>
       </Box>
 
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 3 }} aria-live="polite">{error}</Alert>}
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
         <Tabs value={tabValue} onChange={handleChange} aria-label="executions tabs" variant="scrollable" scrollButtons="auto">
@@ -929,7 +929,7 @@ export default function ExecutionsPage() {
       </Dialog>
 
       {/* Snackbar for notifications */}
-      <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={() => setSnackbarOpen(false)}>
+      <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={() => setSnackbarOpen(false)} aria-live="polite">
         <Alert severity={snackbarSeverity} sx={{ width: '100%' }} onClose={() => setSnackbarOpen(false)}>
           {snackbarMessage}
         </Alert>

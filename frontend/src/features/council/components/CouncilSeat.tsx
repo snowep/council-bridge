@@ -10,7 +10,17 @@ interface CouncilSeatProps {
   persona?: Persona;
   runtimeAssignment?: RuntimePersonaAssignment | null;
   presence?: CouncilPresenceState;
-  activeSpeakerId?: string | null;
+  activeSeatId?: string | null;
+  onClick?: () => void;
+  onFocus?: () => void;
+}
+
+interface CouncilSeatProps {
+  seat: CouncilSeat;
+  persona?: Persona;
+  runtimeAssignment?: RuntimePersonaAssignment | null;
+  presence?: CouncilPresenceState;
+  activeSeatId?: string | null;
   onClick?: () => void;
   onFocus?: () => void;
 }
@@ -59,11 +69,11 @@ const CouncilSeatComponent: React.FC<CouncilSeatProps> = ({
   persona,
   runtimeAssignment,
   presence,
-  activeSpeakerId,
+  activeSeatId,
   onClick,
   onFocus,
 }) => {
-  const isActiveSpeaker = activeSpeakerId === seat.seat_id;
+  const isActiveSpeaker = activeSeatId === seat.seat_id;
   const isVacant = seat.status === 'vacant' || !persona;
 
   // Derive presence state - use real data if available, otherwise default

@@ -116,6 +116,7 @@ export default function ActivityList({
               >
                 <ListItemButton
                   onClick={() => item.href && (window.location.href = item.href || window.location.pathname)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (item.href) window.location.href = item.href || window.location.pathname; }}}
                   sx={{ py: 1.5, px: 1, cursor: item.href ? 'pointer' : 'default' }}
                   aria-label={item.href ? item.title : undefined}
                 >

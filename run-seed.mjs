@@ -6,8 +6,9 @@
  * Usage: node run-seed.mjs
  */
 
-import { databaseInstance } from './src/infrastructure/database/database.js';
-import { seedCanonicalOrganization } from './src/infrastructure/seeds/seed-canonical-organization.js';
+import { createDatabase, setDatabaseInstance } from './src/infrastructure/database/database.js';
+import { seedOrganization } from './scripts/seed/initialize-organization.js';
+import { initializeCouncil } from './scripts/seed/initialize-council.js';
 
 async function main() {
   console.log('=== Canonical Organization Seed Runner ===\n');
@@ -31,10 +32,21 @@ async function main() {
     process.exit(1);
   }
 
-  try {
-    const result = seedCanonicalOrganization();
+  // Initialize database
+  const db = createDatabase(dbPath);
+  setDatabaseInstance(db);
+  console.log('[seed] Database initialized\n');
 
-    console.log('Seed Results:');
+  try {
+    // Initialize council first (seats and personas)
+    console.log('[seed] Initializing council...');
+    initializeCouncil(db);
+
+    // Seed organization (divisions, heads, specialists)
+    console.log('[seed] Seeding organization...');
+    const result = seedOrganization();
+
+    console.log('\nSeed Results:');
     console.log(`  Inserted: ${result.inserted}`);
     console.log(`  Reused: ${result.reused}`);
     console.log(`  Errors: ${result.errors.length}`);
@@ -50,25 +62,28 @@ async function main() {
     console.log('\n=== Verification ===');
 
     // Verify counts
-    const seats = databaseInstance.query('SELECT COUNT(*) as count FROM council_seats');
+    const seats = db.query('SELECT COUNT(*) as count FROM council_seats');
     console.log(`Council seats: ${seats[0].count}`);
 
-    const personas = databaseInstance.query('SELECT COUNT(*) as count FROM personas');
+    const personas = db.query('SELECT COUNT(*) as count FROM personas');
     console.log(`Council personas: ${personas[0].count}`);
 
-    const divisions = databaseInstance.query('SELECT COUNT(*) as count FROM divisions');
+    const divisions = db.query('SELECT COUNT(*) as count FROM divisions');
     console.log(`Divisions: ${divisions[0].count}`);
 
-    const staff = databaseInstance.query('SELECT COUNT(*) as count FROM staff_agents');
-    console.log(`Staff agents: ${staff[0].count}`);
+    // Staff agents includes heads and specialists
+    const headCount = db.query('SELECT COUNT(*) as count FROM staff_agents WHERE role = ?', ['head']);
+    const specialistCount = db.query('SELECT COUNT(*) as count FROM staff_agents WHERE role = ?', ['specialist']);
+    const staff = { count: headCount[0].count + specialistCount[0].count };
+    console.log(`Staff agents (heads + specialists): ${staff.count}`);
 
-    const divisionMembers = databaseInstance.query('SELECT COUNT(*) as count FROM division_members');
+    const divisionMembers = db.query('SELECT COUNT(*) as count FROM division_members');
     console.log(`Division members: ${divisionMembers[0].count}`);
 
-    const runtimePersonas = databaseInstance.query('SELECT COUNT(*) as count FROM runtime_personas');
+    const runtimePersonas = db.query('SELECT COUNT(*) as count FROM runtime_personas');
     console.log(`Council runtime personas: ${runtimePersonas[0].count}`);
 
-    const staffRuntimePersonas = databaseInstance.query('SELECT COUNT(*) as count FROM staff_runtime_personas');
+    const staffRuntimePersonas = db.query('SELECT COUNT(*) as count FROM staff_runtime_personas');
     console.log(`Staff runtime personas: ${staffRuntimePersonas[0].count}`);
 
     // Verify expected counts
@@ -76,6 +91,8 @@ async function main() {
       seats: 11,
       personas: 4,
       divisions: 6,
+      heads: 6,
+      specialists: 45,
       staff: 51, // 6 division heads + 45 specialists
       divisionMembers: 51, // 6 heads + 45 specialists (1 per staff member, one division each)
       councilRuntimePersonas: 8, // 4 personas x 2 runtimes
@@ -87,7 +104,9 @@ async function main() {
       { name: 'Seats', expected: expected.seats, actual: seats[0].count },
       { name: 'Personas', expected: expected.personas, actual: personas[0].count },
       { name: 'Divisions', expected: expected.divisions, actual: divisions[0].count },
-      { name: 'Staff', expected: expected.staff, actual: staff[0].count },
+      { name: 'Heads', expected: expected.heads, actual: headCount[0].count },
+      { name: 'Specialists', expected: expected.specialists, actual: specialistCount[0].count },
+      { name: 'Staff Total', expected: expected.staff, actual: staff.count },
       { name: 'Division Members', expected: expected.divisionMembers, actual: divisionMembers[0].count },
       { name: 'Council Runtime Personas', expected: expected.councilRuntimePersonas, actual: runtimePersonas[0].count },
       { name: 'Staff Runtime Personas', expected: expected.staffRuntimePersonas, actual: staffRuntimePersonas[0].count }
@@ -111,7 +130,7 @@ async function main() {
     console.error('Seed failed:', error);
     process.exit(1);
   } finally {
-    databaseInstance.close();
+    db.close();
   }
 }
 

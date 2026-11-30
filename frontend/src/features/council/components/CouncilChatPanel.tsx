@@ -287,12 +287,12 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({
   return (
     <Paper
       sx={{
-        width: 400,
-        minWidth: 320,
-        height: '100%',
+        width: { xs: '100%', md: 400 },
+        minWidth: 0,
+        height: { xs: 'auto', md: '100%' },
         display: 'flex',
         flexDirection: 'column',
-        borderLeft: 1,
+        borderLeft: { xs: 0, md: 1 },
         borderColor: 'divider',
         bgcolor: 'background.paper',
       }}
@@ -468,13 +468,6 @@ export const CouncilChatPanel: React.FC<CouncilChatPanelProps> = ({
                 onChange={(e) => setNewMessage(e.target.value)}
                 placeholder="Message to council..."
                 disabled={sending}
-                onKeyDown={(e: React.KeyboardEvent) => {
-                  // Check keyCode 229 for IME composition (deprecated but necessary for cross-browser IME support)
-                  if (e.key === 'Enter' && !e.shiftKey && (e as any).keyCode !== 229) {
-                    e.preventDefault();
-                    sendMessage({ preventDefault: () => {} });
-                  }
-                }}
                 sx={{ flex: 1 }}
               />
             </Tooltip>

@@ -35,9 +35,8 @@ export default function ApprovalsPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await apiClient.get<any>('/api/approvals');
-      const list = Array.isArray(res) ? res : res.data || [];
-      setApprovals(list);
+      const res = await apiClient.get<{ approvals?: ApprovalRequest[] }>('/api/approvals');
+      setApprovals(res.approvals ?? []);
     } catch (err: any) {
       setError(getErrorMessage(err, 'Failed to fetch approvals'));
     } finally {
@@ -107,7 +106,7 @@ export default function ApprovalsPage() {
         </Button>
       </Box>
 
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 3 }} aria-live="polite">{error}</Alert>}
 
       {approvals.length === 0 ? (
         <Card sx={{ p: 4, textAlign: 'center' }}>

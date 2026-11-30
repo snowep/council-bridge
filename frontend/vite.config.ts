@@ -60,6 +60,6 @@ export default defineConfig({
     },
   },
   define: {
-    'import.meta.env.VITE_LOCAL_SINGLE_USER_MODE': JSON.stringify(process.env.LOCAL_SINGLE_USER_MODE === 'true'),
+    'import.meta.env.VITE_LOCAL_SINGLE_USER_MODE': JSON.stringify(process.env.VITE_LOCAL_SINGLE_USER_MODE === 'true'),
   },
 });

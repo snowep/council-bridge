@@ -128,8 +128,16 @@ async function bootstrapDatabase(opts: BootstrapOptions) {
     setDatabaseInstance(db);
   }
 
+  // Initialize council with placeholder seats and personas (for backward compatibility)
   console.log('Initializing council...');
   const council = initializeCouncil(db);
+
+  // Import and run canonical organization seeding after db is set
+  // This seeds: Divisions, Division Heads, Specialists, Staff Runtime Personas
+  const { seedOrganization } = await import('./seed/initialize-organization.js');
+
+  console.log('Seeding canonical organization (Divisions, Heads, Specialists)...');
+  const seedResult = seedOrganization();
 
   console.log('Creating constitution...');
   const version = createDefaultConstitution(db);
@@ -138,14 +146,27 @@ async function bootstrapDatabase(opts: BootstrapOptions) {
   // Count results using database methods
   const seats = db.stmt.listSeats.all() as any[];
   const personas = db.stmt.listAllPersonas?.all() as any[] || [];
-  const claudePersonas = db.stmt.getRuntimePersonas?.all('claude') as any[] || [];
-  const hermesPersonas = db.stmt.getRuntimePersonas?.all('hermes') as any[] || [];
-  const totalRuntimePersonas = claudePersonas.length + hermesPersonas.length;
+  const claudeCouncilPersonas = db.stmt.getRuntimePersonas?.all('claude') as any[] || [];
+  const hermesCouncilPersonas = db.stmt.getRuntimePersonas?.all('hermes') as any[] || [];
+  const staffRuntimePersonas = db.query('SELECT COUNT(*) as count FROM staff_runtime_personas') as any[];
+  const totalRuntimePersonas = claudeCouncilPersonas.length + hermesCouncilPersonas.length + (staffRuntimePersonas[0]?.count || 0);
+  const divisions = db.stmt.listDivisions?.all() as any[] || [];
+  const staffAgents = db.query(`SELECT * FROM staff_agents WHERE role IN ('head', 'specialist')`) as any[];
+  const divisionMembers = db.query('SELECT COUNT(*) as count FROM division_members') as any[];
 
   console.log('\nBootstrap Results:');
-  console.log(`   Council Seats: ${seats.length}`);
-  console.log(`   Personas: ${personas.length}`);
-  console.log(`   Runtime Personas: ${totalRuntimePersonas} (Claude: ${claudePersonas.length}, Hermes: ${hermesPersonas.length})`);
+  console.log(`   Council Seats: ${seats.length} (Expected: 11)`);
+  console.log(`   Personas: ${personas.length} (Expected: 4 permanent)`);
+  console.log(`   Divisions: ${divisions.length} (Expected: 6)`);
+  console.log(`   Staff Agents: ${staffAgents.length} (Expected: 51 = 6 heads + 45 specialists)`);
+  console.log(`   Division Memberships: ${divisionMembers[0]?.count || 0} total (Expected: 51 = 6 heads + 45 specialists)`);
+  console.log(`   Staff Runtime Personas: ${staffRuntimePersonas[0]?.count || 0} (Expected: 102)`);
+  console.log(`   Council Runtime Personas: ${claudeCouncilPersonas.length + hermesCouncilPersonas.length} (4 per runtime x 2)`);
+
+  console.log(`\nOrganization seeding results:`);
+  console.log(`   Inserted: ${seedResult.inserted}`);
+  console.log(`   Reused: ${seedResult.reused}`);
+  console.log(`   Errors: ${seedResult.errors.length}`);
 
   db.close();
   console.log('\nDatabase bootstrap complete!');

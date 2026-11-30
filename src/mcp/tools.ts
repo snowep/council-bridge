@@ -513,8 +513,8 @@ export function registerMcpTools(
     'get_task_autonomy_level',
     'Get a task autonomy level definition',
     GetTaskAutonomyLevelSchema.shape,
-    createToolHandler(db, getAuthContext, async (db, ctx, args) => {
-      const result = getTaskAutonomyLevel(db, args.task_type);
+    createToolHandler(db, getAuthContext, async (_db, _ctx, args) => {
+      const result = getTaskAutonomyLevel(_db, args.task_type);
       if (!result) {
         throw new Error(`Task autonomy level for '${args.task_type}' not found`);
       }
@@ -525,9 +525,9 @@ export function registerMcpTools(
   mcpServer.tool(
     'list_task_autonomy_levels',
     'List all task autonomy level definitions',
-    ListAgentsSchema.shape, // Empty schema
-    createToolHandler(db, getAuthContext, async (db, ctx) => {
-      return listTaskAutonomyLevels(db);
+    ListAgentsSchema.shape, // No arguments required
+    createToolHandler(db, getAuthContext, async (_db, _ctx) => {
+      return listTaskAutonomyLevels(_db);
     })
   );
 

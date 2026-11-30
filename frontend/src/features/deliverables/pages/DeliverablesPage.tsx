@@ -212,8 +212,8 @@ export default function DeliverablesPage() {
         apiClient.get<any>(`/api/deliverables/${deliverableId}`),
         apiClient.get<any>(`/api/deliverables/${deliverableId}/versions`).catch(() => ({ data: [] })),
       ]);
-      setSelectedDeliverable(detailRes);
-      setVersions(Array.isArray(versionsRes) ? versionsRes : versionsRes.data || []);
+      setSelectedDeliverable(detailRes.deliverable);
+      setVersions(versionsRes.versions ?? []);
     } catch (err: any) {
       console.error('Failed to fetch deliverable detail:', err);
     } finally {
@@ -342,7 +342,7 @@ export default function DeliverablesPage() {
         </Box>
       </Box>
 
-      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 3 }} aria-live="polite">{error}</Alert>}
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
         <Tabs value={tabValue} onChange={handleChange} aria-label="deliverables tabs" variant="scrollable" scrollButtons="auto">
@@ -1058,7 +1058,7 @@ export default function DeliverablesPage() {
       </Dialog>
 
       {/* Snackbar for notifications */}
-      <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={() => setSnackbarOpen(false)}>
+      <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={() => setSnackbarOpen(false)} aria-live="polite">
         <Alert severity={snackbarSeverity} sx={{ width: '100%' }} onClose={() => setSnackbarOpen(false)}>
           {snackbarMessage}
         </Alert>

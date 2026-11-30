@@ -48,7 +48,7 @@ interface CouncilChamberProps {
   seats: CouncilSeat[];
   personas: Persona[];
   runtimeAssignments: RuntimePersonaAssignment[];
-  activeSpeakerId: string | null;
+  activeSeatId: string | null;
   presenceMap: Record<string, CouncilPresenceState>;
   focusedSeatIndex: number;
   onFocusSeat: (index: number) => void;
@@ -61,7 +61,7 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
   seats,
   personas,
   runtimeAssignments,
-  activeSpeakerId,
+  activeSeatId,
   presenceMap,
   focusedSeatIndex,
   onFocusSeat,
@@ -184,7 +184,7 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
 
         // Accessible seat description
         const presenceConfig = presence ? PRESENCE_CONFIG[presence] : { label: 'Unknown', color: '#757575' };
-        const seatAriaLabel = `${seat.name}${persona ? `, ${persona.name}` : ''}${seat.status === 'vacant' || !persona ? ', vacant' : ''}, ${presenceConfig.label}${activeSpeakerId === seat.seat_id ? ', active speaker' : ''}`;
+        const seatAriaLabel = `${seat.name}${persona ? `, ${persona.name}` : ''}${seat.status === 'vacant' || !persona ? ', vacant' : ''}, ${presenceConfig.label}${activeSeatId === seat.seat_id ? ', active speaker' : ''}`;
 
         return (
           <Box
@@ -204,7 +204,7 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
               persona={persona}
               runtimeAssignment={runtimeAssignment}
               presence={presence}
-              activeSpeakerId={activeSpeakerId}
+              activeSeatId={activeSeatId}
               onClick={() => onActivateSeat(seat)}
               onFocus={() => onFocusSeat(logicalIndex)}
             />
@@ -316,12 +316,34 @@ const CouncilPage: React.FC = () => {
   const [seats, setSeats] = useState<SectionState<CouncilSeat[]>>({ data: [], loading: true, error: null });
   const [personas, setPersonas] = useState<SectionState<Persona[]>>({ data: [], loading: true, error: null });
   const [runtimeAssignments, setRuntimeAssignments] = useState<SectionState<RuntimePersonaAssignment[]>>({ data: [], loading: true, error: null });
-  // Active speaker state - driven by backend discussion state
   const [discussionState, setDiscussionState] = useState<DiscussionState | null>(null);
-  const [presenceMap, setPresenceMap] = useState<Record<string, CouncilPresenceState>>({});
 
-  // Derive active speaker from discussion state
-  const activeSpeakerId = discussionState?.current_speaker_id || null;
+  // Derive active seat from the actual persona
+  const activePersona = personas.data.find(p => p.persona_id === discussionState?.current_speaker_id);
+  const activeSeatId = activePersona?.seat_id ?? null;
+
+  // Derive presence from actual backend discussion state
+  const derivedPresenceMap = useMemo(() => {
+    if (seats.data.length === 0) return {};
+    const newPresenceMap: Record<string, CouncilPresenceState> = {};
+    const activeDiscussion = discussionState != null;
+    seats.data.forEach(seat => {
+      const persona = personas.data.find(p => p.seat_id === seat.seat_id);
+      const isVacant = seat.status === 'vacant' || !persona;
+      if (isVacant) {
+        newPresenceMap[seat.seat_id] = 'vacant';
+      } else if (!activeDiscussion) {
+        newPresenceMap[seat.seat_id] = 'idle';
+      } else if (activeSeatId === seat.seat_id) {
+        newPresenceMap[seat.seat_id] = 'speaking';
+      } else if (discussionState?.completed_turns.includes(seat.seat_id)) {
+        newPresenceMap[seat.seat_id] = 'idle'; // completed -> idle
+      } else {
+        newPresenceMap[seat.seat_id] = 'waiting';
+      }
+    });
+    return newPresenceMap;
+  }, [seats.data, personas.data, discussionState, activeSeatId]);
 
   // Keyboard navigation state
   const [focusedSeatIndex, setFocusedSeatIndex] = useState<number>(0);
@@ -376,19 +398,6 @@ const CouncilPage: React.FC = () => {
     }
   }, []);
 
-  // Initialize presence map when seats and personas load
-  useEffect(() => {
-    if (seats.data.length > 0) {
-      const newPresenceMap: Record<string, CouncilPresenceState> = {};
-      seats.data.forEach(seat => {
-        const persona = personas.data.find(p => p.seat_id === seat.seat_id);
-        const isVacant = seat.status === 'vacant' || !persona;
-        newPresenceMap[seat.seat_id] = isVacant ? 'vacant' : 'idle';
-      });
-      setPresenceMap(newPresenceMap);
-    }
-  }, [seats.data, personas.data]);
-
   const handleRefresh = useCallback(() => {
     fetchSeats();
     fetchPersonas();
@@ -409,7 +418,8 @@ const CouncilPage: React.FC = () => {
       <Box
         sx={{
           flex: 1,
-          minWidth: { xs: '100%', md: 600 },
+          minWidth: 0,
+          width: '100%',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -448,8 +458,8 @@ const CouncilPage: React.FC = () => {
               seats={seats.data}
               personas={personas.data}
               runtimeAssignments={runtimeAssignments.data}
-              activeSpeakerId={activeSpeakerId}
-              presenceMap={presenceMap}
+              activeSeatId={activeSeatId}
+              presenceMap={derivedPresenceMap}
               focusedSeatIndex={focusedSeatIndex}
               onFocusSeat={handleFocusSeat}
               onActivateSeat={handleActivateSeat}

@@ -4,6 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Box, Typography, Button, Chip, Alert, Divider } from '@mui/material';
 import { RefreshOutlined, PlayArrow, ArrowForward } from '@mui/icons-material';
+import { apiClient } from '@shared/api/client';
 
 const RUNTIME_TYPES = ['claude', 'hermes'] as const;
 
@@ -32,18 +33,8 @@ export default function RuntimeControl() {
 
   const fetchRuntimeState = useCallback(async () => {
     try {
-      const res = await fetch('/api/runtime', { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to fetch runtime state');
-      const data = await res.json();
-      setRuntimeState({
-        activeRuntime: data.data?.activeRuntime ?? null,
-        connectionStatus: data.data?.connectionStatus ?? 'disconnected',
-        sessionId: data.data?.sessionId ?? null,
-        connectedAt: data.data?.connectedAt ?? null,
-        lastHeartbeatAt: data.data?.lastHeartbeatAt ?? null,
-        leaseExpiresAt: data.data?.leaseExpiresAt ?? null,
-        lastError: data.data?.lastError ?? null
-      });
+      const data = await apiClient.get<{ data: RuntimeInfo }>('/api/runtime');
+      setRuntimeState(data.data);
       setShowError(false);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to fetch runtime state');
@@ -59,16 +50,7 @@ export default function RuntimeControl() {
 
   const handleConnect = async (runtime: typeof RUNTIME_TYPES[number]) => {
     try {
-      const res = await fetch('/api/runtime/connect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ runtime })
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to connect');
-      }
+      await apiClient.post('/api/runtime/connect', { runtime });
       fetchRuntimeState();
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to connect runtime');
@@ -78,16 +60,7 @@ export default function RuntimeControl() {
 
   const handleDisconnect = async () => {
     try {
-      const res = await fetch('/api/runtime/disconnect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ session_id: runtimeState.sessionId })
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to disconnect');
-      }
+      await apiClient.post('/api/runtime/disconnect', { session_id: runtimeState.sessionId });
       fetchRuntimeState();
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to disconnect');
@@ -97,16 +70,10 @@ export default function RuntimeControl() {
 
   const handleSwitch = async (newRuntime: typeof RUNTIME_TYPES[number]) => {
     try {
-      const res = await fetch('/api/runtime/switch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ new_runtime: newRuntime })
+      await apiClient.post('/api/runtime/switch', {
+        new_runtime: newRuntime,
+        session_id: runtimeState.sessionId
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to switch');
-      }
       fetchRuntimeState();
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to switch runtime');
@@ -153,6 +120,7 @@ export default function RuntimeControl() {
               startIcon={<RefreshOutlined />}
               onClick={handleDisconnect}
               disabled={runtimeState.connectionStatus !== 'connected'}
+              aria-label="Disconnect runtime"
             >
               Disconnect
             </Button>
@@ -162,6 +130,7 @@ export default function RuntimeControl() {
                 size="small"
                 startIcon={<ArrowForward />}
                 onClick={() => handleSwitch('claude')}
+                aria-label="Switch to Claude runtime"
               >
                 Cl. Code
               </Button>
@@ -172,6 +141,7 @@ export default function RuntimeControl() {
                 size="small"
                 startIcon={<ArrowForward />}
                 onClick={() => handleSwitch('hermes')}
+                aria-label="Switch to Hermes runtime"
               >
                 Hermes
               </Button>
@@ -185,6 +155,7 @@ export default function RuntimeControl() {
             size="small"
             startIcon={<PlayArrow />}
             onClick={() => handleConnect('claude')}
+            aria-label="Connect Claude runtime"
           >
             Connect Claude
           </Button>
@@ -193,6 +164,7 @@ export default function RuntimeControl() {
             size="small"
             startIcon={<PlayArrow />}
             onClick={() => handleConnect('hermes')}
+            aria-label="Connect Hermes runtime"
           >
             Connect Hermes
           </Button>
@@ -200,7 +172,7 @@ export default function RuntimeControl() {
       )}
 
       {showError && (
-        <Alert severity="error" sx={{ mt: 1, fontSize: '0.8rem' }}>
+        <Alert severity="error" sx={{ mt: 1, fontSize: '0.8rem' }} aria-live="polite">
           {errorMessage}
         </Alert>
       )}

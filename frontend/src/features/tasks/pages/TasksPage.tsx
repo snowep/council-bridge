@@ -298,7 +298,7 @@ export default function TasksPage() {
   if (error) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
-        <Typography color="error">{error}</Typography>
+        <Alert severity="error" aria-live="polite">{error}</Alert>
       </Box>
     );
   }
@@ -768,7 +768,6 @@ export default function TasksPage() {
                   onChange={e => setCreateForm(prev => ({ ...prev, title: e.target.value }))}
                   required
                   placeholder="Enter task title"
-                  autoFocus
                 />
               </Box>
               <Box sx={{ flex: '1 1 100%' }}>
@@ -939,7 +938,7 @@ export default function TasksPage() {
       </Dialog>
 
       {/* Snackbar */}
-      <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={() => setSnackbarOpen(false)}>
+      <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={() => setSnackbarOpen(false)} aria-live="polite">
         <Alert severity={snackbarSeverity} sx={{ width: '100%' }} onClose={() => setSnackbarOpen(false)}>
           {snackbarMessage}
         </Alert>
