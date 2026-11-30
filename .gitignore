@@ -12,17 +12,15 @@ dist/
 *.tsbuildinfo
 coverage/
 graphify-out/
-test-*
+test-results/
+playwright-report/
 check_orphans.cjs
 check_indexes.cjs
 test_schema.mjs
 data/
 .playwright-mcp/
-frontend/test-results/
-frontend/playwright-report/
 .secrets/
 .taste-skill/
-public/
 # Generated test artifacts (keep source test files tracked)
 tests/**/*.test.ts
 !tests/**/*.test.ts
