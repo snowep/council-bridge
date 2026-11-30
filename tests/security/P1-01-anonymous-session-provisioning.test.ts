@@ -73,14 +73,14 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     it('should reject credential validation for invalid token format', () => {
       const result = validateIdentityCredential(db, 'invalid-token', 'staff');
       assert.strictEqual(result.valid, false, 'Invalid token should be rejected');
-      assert.strictEqual(result.error?.code, 'TOKEN_INVALID');
+      assert.strictEqual(result.error?.code, 'INVALID_SCHEME');
     });
 
     it('should reject credential validation for non-existent credential', () => {
       // Generate a credential but don't store it
       const cred = generateIdentityCredential('staff', 'staff-001', 'claude');
 
-      const result = validateIdentityCredential(db, cred.secret, 'staff');
+      const result = validateIdentityCredential(db, `Bearer ${cred.secret}`, 'staff');
       assert.strictEqual(result.valid, false, 'Non-existent credential should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_INVALID');
     });
@@ -137,7 +137,7 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     });
 
     it('should accept valid Staff credential and return principal', () => {
-      const result = validateIdentityCredential(db, staffToken, 'staff');
+      const result = validateIdentityCredential(db, `Bearer ${staffToken}`, 'staff');
       assert.strictEqual(result.valid, true, 'Valid staff credential should be accepted');
       assert.ok(result.principal, 'Principal should be returned');
       assert.strictEqual(result.principal?.type, 'staff');
@@ -146,14 +146,14 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
     });
 
     it('should accept valid Division credential and return principal', () => {
-      const result = validateIdentityCredential(db, divisionToken, 'division');
+      const result = validateIdentityCredential(db, `Bearer ${divisionToken}`, 'division');
       assert.strictEqual(result.valid, true, 'Valid division credential should be accepted');
       assert.strictEqual(result.principal?.type, 'division');
       assert.strictEqual(result.principal?.identityId, 'div-test-1');
     });
 
     it('should accept valid Seat credential and return principal', () => {
-      const result = validateIdentityCredential(db, seatToken, 'seat');
+      const result = validateIdentityCredential(db, `Bearer ${seatToken}`, 'seat');
       assert.strictEqual(result.valid, true, 'Valid seat credential should be accepted');
       assert.strictEqual(result.principal?.type, 'seat');
       assert.strictEqual(result.principal?.identityId, 'seat-001');
@@ -174,14 +174,14 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
       });
       revokeIdentityCredential(db, staffCred.credentialId);
 
-      const result = validateIdentityCredential(db, staffCred.secret, 'staff');
+      const result = validateIdentityCredential(db, `Bearer ${staffCred.secret}`, 'staff');
       assert.strictEqual(result.valid, false, 'Revoked credential should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_REVOKED');
     });
 
     it('should reject credential with wrong identity type', () => {
       // Try to use division credential for staff session
-      const result = validateIdentityCredential(db, divisionToken, 'staff');
+      const result = validateIdentityCredential(db, `Bearer ${divisionToken}`, 'staff');
       assert.strictEqual(result.valid, false, 'Wrong identity type should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_INVALID');
     });
@@ -244,7 +244,7 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
       });
 
       // Validate the credential
-      const result = validateIdentityCredential(db, cred.secret, 'staff');
+      const result = validateIdentityCredential(db, `Bearer ${cred.secret}`, 'staff');
 
       if (result.valid && result.principal) {
         // The credential determines the identity, not the request body

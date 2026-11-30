@@ -1,6 +1,6 @@
 -- Migration 014: Fix deliverables CHECK constraint to include 'draft' status
 -- Purpose: The deliverables table CHECK constraint was missing 'draft' status
--- Prerequisites: Migrations 001-013 complete
+-- Prerequisites: 013 (modifies same table)
 -- Postconditions: deliverables.status CHECK constraint includes 'draft'
 -- Type: Table rebuild (SQLite doesn't support ALTER TABLE to modify CHECK constraints)
 -- Rollback: Use backup restore

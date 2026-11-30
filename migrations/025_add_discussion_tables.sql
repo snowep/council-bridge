@@ -1,6 +1,6 @@
 -- Task 4: Discussion Tables for Council Conversations
 -- Adds tables to track sequential council discussions with runtime execution
--- Prerequisites: 024 (execution_requests table must exist)
+-- Prerequisites: 006 (execution_requests table must exist)
 -- Target Tables: discussions, discussion_turns, discussion_participants, execution_requests
 -- Note: SQLite does not support adding FK constraints via ALTER TABLE.
 -- The discussion_id FK in execution_requests is enforced at application layer (src/council/discussion.ts).

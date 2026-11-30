@@ -97,16 +97,22 @@ export function validateIdentityCredential(
   }
 
   // 3. Check authentication scheme
-  // Accept both 'Bearer <token>' and bare tokens (caller may strip prefix)
+  // Require Bearer prefix for all credential validation
   if (token.startsWith('Bearer ')) {
     token = token.substring(7);
     if (!token) {
       return { valid: false, error: { code: 'TOKEN_EMPTY', message: 'Token is empty' } };
     }
-  } else if (token.startsWith('Basic ') || token.startsWith('Digest ')) {
-    return { valid: false, error: { code: 'UNSUPPORTED_AUTH_SCHEME', message: 'Unsupported authentication scheme. Use Bearer token.' } };
-  } else if (!token) {
-    return { valid: false, error: { code: 'TOKEN_MISSING', message: 'Authentication token is required' } };
+  } else if (token.startsWith('Basic ')) {
+    return { valid: false, error: { code: 'UNSUPPORTED_AUTH_SCHEME', message: 'Basic authentication is not supported. Use Bearer token.' } };
+  } else if (token.startsWith('Digest ')) {
+    return { valid: false, error: { code: 'UNSUPPORTED_AUTH_SCHEME', message: 'Digest authentication is not supported. Use Bearer token.' } };
+  } else if (token.includes(' ')) {
+    // Unknown scheme with space (e.g., "Custom <token>")
+    return { valid: false, error: { code: 'INVALID_SCHEME', message: 'Invalid authentication scheme. Use Bearer token.' } };
+  } else {
+    // Token without any scheme prefix - reject
+    return { valid: false, error: { code: 'INVALID_SCHEME', message: 'Invalid authentication scheme. Use Bearer token.' } };
   }
 
   // 4. Hash the token for lookup

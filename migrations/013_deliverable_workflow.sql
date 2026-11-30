@@ -1,6 +1,6 @@
 -- Migration 013: Deliverable Workflow Enhancements
 -- Purpose: Add versioning, quality thresholds, and HITL approval fields to deliverables
--- Prerequisites: Migrations 001-006 complete (Phase 7 autonomy + Phase 9 Batch 3 delegation)
+-- Prerequisites: 001, 003, 004, 006
 -- Postconditions: New columns, deliverable_versions table, quality_thresholds table with default
 -- Type: Safe ALTER TABLE (additive, no data loss) + new tables
 -- Rollback: Use backup restore (SQLite doesn't support DROP COLUMN)

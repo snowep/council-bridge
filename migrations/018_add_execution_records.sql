@@ -1,7 +1,7 @@
 -- Phase 10: Execution Records Table for MCP Tool Execution Guard
 -- Tracks active tool executions to prevent TOCTOU race conditions
 -- Migration: 018
--- Prerequisites: 001-017
+-- Prerequisites: 017
 
 CREATE TABLE IF NOT EXISTS execution_records (
     id TEXT PRIMARY KEY,                   -- Unique execution identifier (UUID)

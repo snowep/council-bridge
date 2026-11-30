@@ -1,6 +1,6 @@
 -- Phase 10 Loop 1: Runtime Credential Storage Table
 -- Enables independent Claude and Hermes runtime authentication
--- Prerequisites: 001-018
+-- Prerequisites: 017, 018
 
 -- Create runtime credentials table
 CREATE TABLE IF NOT EXISTS runtime_credentials (

@@ -175,11 +175,17 @@ export class MigrationRegistry {
     const depsMatch = content.match(/-- Prerequisites:?\s*([^\n]+)/i);
     let rawDependencies: string[] = depsMatch
       ? depsMatch[1].split(',').map(d => d.trim())
-        .filter(d => d && d !== 'None' && !d.toLowerCase().includes('phase'))
+        .filter(d => d && !d.toLowerCase().includes('phase'))
       : [];
 
     // Strip leading "Migrations" word and trailing "complete" word that commenters add
     rawDependencies = rawDependencies.map(d => d.replace(/^Migrations?\s+/, '').replace(/\s+complete/, '').trim());
+
+    // Remove parenthetical notes (e.g., "(execution_requests table must exist)")
+    rawDependencies = rawDependencies.map(d => d.replace(/\s*\([^)]*\)$/, '').trim());
+
+    // Remove "None" (after cleaning, since it may have parenthetical appended)
+    rawDependencies = rawDependencies.filter(d => d && d !== 'None');
 
     // Remove any empty strings left after trimming
     rawDependencies = rawDependencies.filter(d => d !== '');

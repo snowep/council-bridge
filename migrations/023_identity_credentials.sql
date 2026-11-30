@@ -1,6 +1,6 @@
 -- Phase 10 Loop 1 (Extended): Identity Credential Storage Table
 -- Enables independent staff, division, and seat session authentication via credentials
--- Prerequisites: 001-022
+-- Prerequisites: None (standalone table)
 
 -- Create identity_credentials table for staff, division, and seat provisioning
 CREATE TABLE IF NOT EXISTS identity_credentials (

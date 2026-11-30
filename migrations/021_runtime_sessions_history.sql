@@ -2,6 +2,7 @@
 -- Allows multiple sessions per runtime while enforcing single active runtime
 -- Preserves execution history during credential rotation
 -- Migration: 021
+-- Prerequisites: 017, 020
 
 -- Step 1: Add session_id as PRIMARY KEY (replacing runtime as PK)
 -- This allows multiple sessions per runtime (different credentials, rotations, etc.)
