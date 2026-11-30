@@ -93,3 +93,9 @@ declare global {
     params: Promise<ParamMap[AppRouteHandlerRoute]>
   }
 }
+
+   */
+  interface RouteContext<AppRouteHandlerRoute extends AppRouteHandlerRoutes> {
+    params: Promise<ParamMap[AppRouteHandlerRoute]>
+  }
+}
