@@ -397,13 +397,12 @@ export function registerMcpTools(
       // Resolve the sender identity based on authenticated context
       const resolvedSenderId = resolveMessageSender(db, ctx);
 
-      // Override args.sender_id with resolved identity (caller cannot override)
-      const messageArgs = {
-        ...args,
-        sender_id: resolvedSenderId
-      };
+      // SECURITY: Reject if sender_id doesn't match authenticated identity
+      if (args.sender_id !== resolvedSenderId) {
+        throw new Error('Sender ID must match authenticated identity for security');
+      }
 
-      return messageService.sendMessage(messageArgs);
+      return messageService.sendMessage(args);
     }, guardSignal)
   );
 
