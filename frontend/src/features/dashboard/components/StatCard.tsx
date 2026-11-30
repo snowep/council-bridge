@@ -11,31 +11,24 @@ import { RefreshOutlined, Add, ErrorOutlined } from '@mui/icons-material';
 import type { ReactNode } from 'react';
 
 interface StatCardProps {
-  label: string;
-  value: number;
-  secondary: string;
-  icon: ReactNode;
-  color: 'primary' | 'secondary' | 'warning' | 'error' | 'info' | 'success';
-  loading: boolean;
-  error: string | null;
-  onClick: () => void;
-  emptyAction?: { label: string; onClick: () => void } | null;
-  onRetry: () => void;
+  stat: {
+    label: string;
+    value: number;
+    secondary: string;
+    icon: ReactNode;
+    color: 'primary' | 'secondary' | 'warning' | 'error' | 'info' | 'success';
+    loading: boolean;
+    error: string | null;
+    onClick: () => void;
+    emptyAction?: { label: string; onClick: () => void } | null;
+  };
+  onRetry?: () => void;
 }
 
 // Accessible StatCard with keyboard support and color-safe status indicators
-export default function StatCard({
-  label,
-  value,
-  secondary,
-  icon,
-  color,
-  loading,
-  error,
-  emptyAction,
-  onClick,
-  onRetry
-}: StatCardProps) {
+// Accepts a stat object to match DashboardPage usage pattern
+export default function StatCard({ stat, onRetry }: StatCardProps) {
+  const { label, value, secondary, icon, color, loading, error, emptyAction, onClick } = stat;
   // Keyboard handler for accessibility
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {

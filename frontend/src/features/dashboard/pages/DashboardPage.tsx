@@ -26,6 +26,20 @@ import {
   Select,
   MenuItem,
   Snackbar,
+  FormHelperText,
+  Tabs,
+  Tab,
+  Paper,
+  Stack,
+  LinearProgress,
+  Avatar,
+  TableContainer,
+  Table,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+  IconButton,
 } from '@mui/material';
 import {
   RefreshOutlined,
@@ -36,14 +50,25 @@ import {
   Assignment,
   TrendingUp,
   Visibility,
-  ErrorOutlined,
   Info,
   ChatOutlined,
   PlayArrow,
+  DashboardOutlined,
+  History,
+  PendingActions,
+  CheckCircle,
+  Cancel,
+  MeetingRoom,
+  Schedule,
+  Speed,
+  Warning,
+  Error as ErrorIcon,
+  MoreVert,
+  AutoAwesome,
 } from '@mui/icons-material';
 import { apiClient, getErrorMessage } from '@shared/api/client';
 import { useNavigate } from 'react-router-dom';
-import type { Division, StaffAgent, ApprovalRequest, ExecutionRequest, ApprovalResponse, ExecutionListResponse } from '@shared/types/api';
+import type { Division, StaffAgent, ApprovalRequest, ExecutionRequest, ApprovalResponse, ExecutionListResponse, Meeting, MeetingPhase } from '@shared/types/api';
 import StatCard from '../components/StatCard';
 
 interface ActivityItem {
@@ -84,23 +109,45 @@ interface TaskForm {
   priority: 'low' | 'medium' | 'high' | 'critical';
 }
 
+interface QuickActionGroup {
+  label: string;
+  actions: QuickAction[];
+}
+
 interface QuickAction {
   label: string;
   icon: React.ReactNode;
   color: 'primary' | 'secondary' | 'warning' | 'error' | 'info' | 'success';
   href?: string;
   onClick?: () => void;
+  shortcut?: string;
 }
 
 export default function DashboardPage() {
   const navigate = useNavigate();
 
-  // Quick Actions - defined here to have access to dialog state
-  const quickActions: QuickAction[] = [
-    { label: 'Create Division', icon: <Business fontSize="small" />, color: 'primary', onClick: () => setCreateDivisionDialogOpen(true) },
-    { label: 'Invite Staff', icon: <People fontSize="small" />, color: 'secondary', onClick: () => setInviteStaffDialogOpen(true) },
-    { label: 'Review Approvals', icon: <Gavel fontSize="small" />, href: '/approvals', color: 'warning' },
-    { label: 'New Task', icon: <Add fontSize="small" />, href: '/tasks?create', color: 'info' },
+  // Quick Actions - grouped for better cognitive load
+  const quickActionGroups: QuickActionGroup[] = [
+    {
+      label: 'Create',
+      actions: [
+        { label: 'New Task', icon: <Add fontSize="small" />, color: 'info', href: '/tasks?create', shortcut: '⌘N' },
+        { label: 'Create Division', icon: <Business fontSize="small" />, color: 'primary', onClick: () => setCreateDivisionDialogOpen(true), shortcut: '⌘C' },
+      ],
+    },
+    {
+      label: 'People',
+      actions: [
+        { label: 'Invite Staff', icon: <People fontSize="small" />, color: 'secondary', onClick: () => setInviteStaffDialogOpen(true), shortcut: '⌘I' },
+      ],
+    },
+    {
+      label: 'Review',
+      actions: [
+        { label: 'Review Approvals', icon: <Gavel fontSize="small" />, color: 'warning', href: '/approvals', shortcut: '⌘A' },
+        { label: 'Executions', icon: <PlayArrow fontSize="small" />, color: 'info', href: '/executions', shortcut: '⌘E' },
+      ],
+    },
   ];
 
   // States for paginated items
@@ -125,6 +172,7 @@ export default function DashboardPage() {
     executions: true,
     activity: true,
     pendingCounts: true,
+    meetings: true,
   });
   const [errors, setErrors] = useState<Record<string, string | null>>({
     divisions: null,
@@ -133,6 +181,7 @@ export default function DashboardPage() {
     executions: null,
     activity: null,
     pendingCounts: null,
+    meetings: null,
   });
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
 
@@ -141,11 +190,20 @@ export default function DashboardPage() {
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>('success');
 
+  // Tab state for progressive disclosure
+  const [activeTab, setActiveTab] = useState<'overview' | 'activity' | 'actions'>('overview');
+
   // Dialog states
   const [createDivisionDialogOpen, setCreateDivisionDialogOpen] = useState(false);
   const [inviteStaffDialogOpen, setInviteStaffDialogOpen] = useState(false);
   const [createTaskDialogOpen, setCreateTaskDialogOpen] = useState(false);
   const [submittingAction, setSubmittingAction] = useState(false);
+
+  // Meeting state for live council view
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [meetingPhases, setMeetingPhases] = useState<Record<string, MeetingPhase[]>>({});
+  const [activeMeetingId, setActiveMeetingId] = useState<string | null>(null);
+  const [meetingLoading, setMeetingLoading] = useState(false);
 
   // Form states
   const [divisionForm, setDivisionForm] = useState<DivisionForm>({ name: '', description: '' });
@@ -200,6 +258,11 @@ export default function DashboardPage() {
           setPendingExecutionsCount(execRes?.pending_count ?? 0);
           break;
         }
+        case 'meetings': {
+          const res = await apiClient.get<{ meetings: Meeting[] }>('/api/meetings');
+          setMeetings(Array.isArray(res?.meetings) ? res.meetings : []);
+          break;
+        }
       }
     } catch (err: any) {
       setErrors(prev => ({ ...prev, [section]: getErrorMessage(err, `Failed to fetch ${section}`) }));
@@ -217,6 +280,7 @@ export default function DashboardPage() {
       fetchSection('executions'),
       fetchSection('activity'),
       fetchSection('pendingCounts'),
+      fetchSection('meetings'),
     ]);
     setLastRefreshed(new Date());
   }, [fetchSection]);
@@ -329,6 +393,45 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
+
+  // Keyboard shortcuts for power users
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only trigger when not typing in input/textarea
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+      const isMeta = e.metaKey || e.ctrlKey;
+      if (!isMeta) return;
+
+      switch (e.key.toLowerCase()) {
+        case 'n':
+          e.preventDefault();
+          setCreateTaskDialogOpen(true);
+          break;
+        case 'c':
+          e.preventDefault();
+          setCreateDivisionDialogOpen(true);
+          break;
+        case 'r':
+          e.preventDefault();
+          if (!Object.values(loading).some(v => v)) {
+            fetchDashboardData();
+          }
+          break;
+        case 'i':
+          e.preventDefault();
+          setInviteStaffDialogOpen(true);
+          break;
+        case 'k':
+          e.preventDefault();
+          // Focus search would go here if we had one
+          break;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [fetchDashboardData, loading]);
 
   const activeDivisions = divisions.filter(d => d.head_staff_id).length;
   const totalDivisions = divisions.length;
@@ -446,133 +549,327 @@ export default function DashboardPage() {
         </Alert>
       )}
 
+      {/* Key Metrics - Always visible */}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 3, mb: 4 }}>
         {stats.map((stat, index) => (
           <StatCard key={index} stat={stat} onRetry={() => handleRetry(stat.retryKey)} />
         ))}
       </Box>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 3, '@media (min-width: 1024px)': { gridTemplateColumns: '2fr 1fr' } }}>
-        {/* Recent Activity */}
-        <Card elevation={1}>
-          <CardContent>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-              Recent Activity{totalActivity > 0 ? ` (${totalActivity} total)` : ''}
-            </Typography>
-            <Box sx={{ display: 'grid', gap: 1 }}>
-              {loading.activity ? (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  {[1, 2, 3].map(i => (
-                    <Skeleton key={i} variant="rectangular" height={56} width="100%" />
+      {/* Progressive Disclosure Tabs */}
+      <Paper elevation={1} sx={{ mb: 3 }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, v) => setActiveTab(v as typeof activeTab)}
+          variant="fullWidth"
+          aria-label="Dashboard sections"
+          sx={{ borderBottom: 1, borderColor: 'divider', minHeight: 48 }}
+        >
+          <Tab
+            label="Overview"
+            icon={<DashboardOutlined fontSize="small" />}
+            value="overview"
+            sx={{ textTransform: 'none', minWidth: 120 }}
+          />
+          <Tab
+            label="Activity"
+            icon={<History fontSize="small" />}
+            value="activity"
+            sx={{ textTransform: 'none', minWidth: 120 }}
+          />
+          <Tab
+            label="Actions"
+            icon={<PendingActions fontSize="small" />}
+            value="actions"
+            sx={{ textTransform: 'none', minWidth: 120 }}
+          />
+          <Tab
+            label="Council"
+            icon={<MeetingRoom fontSize="small" />}
+            value="council"
+            sx={{ textTransform: 'none', minWidth: 120 }}
+          />
+        </Tabs>
+        <Box sx={{ p: 3 }}>
+          {activeTab === 'overview' && (
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 3, '@media (min-width: 1024px)': { gridTemplateColumns: '2fr 1fr' } }}>
+              {/* Recent Activity - Summary */}
+              <Card elevation={1}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Recent Activity{totalActivity > 0 ? ` (${totalActivity} total)` : ''}
+                    </Typography>
+                    <Button size="small" variant="outlined" onClick={() => setActiveTab('activity')}>
+                      View All
+                    </Button>
+                  </Box>
+                  <Box sx={{ display: 'grid', gap: 1 }}>
+                    {loading.activity ? (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        {[1, 2, 3].map(i => (
+                          <Skeleton key={i} variant="rectangular" height={56} width="100%" />
+                        ))}
+                      </Box>
+                    ) : activity.length > 0 ? (
+                      <List dense sx={{ p: 0 }}>
+                        {activity.slice(0, 5).map((item, idx) => {
+                          const config = ACTIVITY_TYPE_CONFIG[item.type];
+                          return (
+                            <ListItem
+                              key={item.id || idx}
+                              disablePadding
+                              sx={{
+                                borderBottom: idx < 4 ? '1px solid' : 'none',
+                                borderColor: 'divider',
+                                '&:last-child': { borderBottom: 'none' },
+                              }}
+                            >
+                              <ListItemButton
+                                onClick={() => item.href && navigate(item.href)}
+                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (item.href) navigate(item.href); }}}
+                                aria-label={item.href ? item.title : undefined}
+                                sx={{
+                                  px: 1,
+                                  py: 1,
+                                  cursor: item.href ? 'pointer' : 'default',
+                                }}
+                              >
+                                <ListItemIcon sx={{ minWidth: 40, color: config.color, flexShrink: 0 }}>
+                                  {config.icon}
+                                </ListItemIcon>
+                                <Box sx={{ flex: 1 }}>
+                                  <Typography variant="body2" component="span">{item.title}</Typography>
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Tooltip title={config.label} arrow>
+                                      <Chip
+                                        label={config.label}
+                                        size="small"
+                                        variant="outlined"
+                                        color={config.color as any}
+                                        sx={{
+                                          fontSize: '0.75rem',
+                                          height: 20,
+                                          '& .MuiChip-label': { fontWeight: 600 },
+                                        }}
+                                        icon={
+                                          <Box
+                                            sx={{
+                                              width: 6,
+                                              height: 6,
+                                              borderRadius: '50%',
+                                              bgcolor: config.color,
+                                            }}
+                                          />
+                                        }
+                                      />
+                                    </Tooltip>
+                                    <Typography variant="caption" color="text.secondary">{item.time}</Typography>
+                                  </Box>
+                                </Box>
+                              </ListItemButton>
+                            </ListItem>
+                          );
+                        })}
+                      </List>
+                    ) : (
+                      <Box sx={{ py: 3, textAlign: 'center' }}>
+                        <Info fontSize="large" sx={{ mb: 1, color: 'text.secondary' }} />
+                        <Typography variant="body2" color="text.secondary" gutterBottom>No recent activity</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2, maxWidth: 280, mx: 'auto' }}>
+                          Activity appears here when tasks, approvals, meetings, and executions happen.
+                        </Typography>
+                        <Button variant="outlined" size="small" startIcon={<Add />} onClick={() => navigate('/tasks?create')}>
+                          Create your first task
+                        </Button>
+                      </Box>
+                    )}
+                  </Box>
+                </CardContent>
+              </Card>
+
+              {/* Quick Actions - Condensed */}
+              <Card elevation={1} sx={{ height: 'fit-content' }}>
+                <CardContent>
+                  <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Quick Actions</Typography>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {quickActionGroups.map((group, groupIdx) => (
+                      <Box key={groupIdx} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5, fontWeight: 600 }}>
+                          {group.label}
+                        </Typography>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                          {group.actions.map((action, actionIdx) => (
+                            <Tooltip key={`${groupIdx}-${actionIdx}`} title={action.shortcut ? `${action.shortcut}` : (action.onClick ? undefined : (action.href ? 'Navigate' : ''))}>
+                              <Button
+                                variant="outlined"
+                                startIcon={action.icon}
+                                onClick={action.onClick || (() => action.href && navigate(action.href))}
+                                fullWidth
+                                sx={{
+                                  justifyContent: 'space-between',
+                                  textTransform: 'none',
+                                  py: 1,
+                                }}
+                              >
+                                <Box>{action.label}</Box>
+                                {action.shortcut && (
+                                  <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', fontSize: '0.7rem', opacity: 0.7 }}>
+                                    {action.shortcut}
+                                  </Typography>
+                                )}
+                              </Button>
+                            </Tooltip>
+                          ))}
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                  <Divider sx={{ my: 2 }} />
+                  <Link href="/organization" underline="hover" variant="caption">
+                    Need more? Visit Organization page
+                  </Link>
+                </CardContent>
+              </Card>
+            </Box>
+          )}
+
+          {activeTab === 'activity' && (
+            <Card elevation={1}>
+              <CardContent>
+                <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+                  Recent Activity{totalActivity > 0 ? ` (${totalActivity} total)` : ''}
+                </Typography>
+                <Box sx={{ display: 'grid', gap: 1 }}>
+                  {loading.activity ? (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                      {[1, 2, 3, 4, 5].map(i => (
+                        <Skeleton key={i} variant="rectangular" height={56} width="100%" />
+                      ))}
+                    </Box>
+                  ) : activity.length > 0 ? (
+                    <List dense sx={{ p: 0 }}>
+                      {activity.slice(0, 20).map((item, idx) => {
+                        const config = ACTIVITY_TYPE_CONFIG[item.type];
+                        return (
+                          <ListItem
+                            key={item.id || idx}
+                            disablePadding
+                            sx={{
+                              borderBottom: idx < 19 ? '1px solid' : 'none',
+                              borderColor: 'divider',
+                              '&:last-child': { borderBottom: 'none' },
+                            }}
+                          >
+                            <ListItemButton
+                              onClick={() => item.href && navigate(item.href)}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (item.href) navigate(item.href); }}}
+                              aria-label={item.href ? item.title : undefined}
+                              sx={{
+                                px: 1,
+                                py: 1,
+                                cursor: item.href ? 'pointer' : 'default',
+                              }}
+                            >
+                              <ListItemIcon sx={{ minWidth: 40, color: config.color, flexShrink: 0 }}>
+                                {config.icon}
+                              </ListItemIcon>
+                              <Box sx={{ flex: 1 }}>
+                                <Typography variant="body2" component="span">{item.title}</Typography>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                  <Tooltip title={config.label} arrow>
+                                    <Chip
+                                      label={config.label}
+                                      size="small"
+                                      variant="outlined"
+                                      color={config.color as any}
+                                      sx={{
+                                        fontSize: '0.75rem',
+                                        height: 20,
+                                        '& .MuiChip-label': { fontWeight: 600 },
+                                      }}
+                                      icon={
+                                        <Box
+                                          sx={{
+                                            width: 6,
+                                            height: 6,
+                                            borderRadius: '50%',
+                                            bgcolor: config.color,
+                                          }}
+                                        />
+                                      }
+                                    />
+                                  </Tooltip>
+                                  <Typography variant="caption" color="text.secondary">{item.time}</Typography>
+                                </Box>
+                              </Box>
+                            </ListItemButton>
+                          </ListItem>
+                        );
+                      })}
+                    </List>
+                  ) : (
+                    <Box sx={{ py: 4, textAlign: 'center' }}>
+                      <Info fontSize="large" sx={{ mb: 1, color: 'text.secondary' }} />
+                      <Typography variant="body2" color="text.secondary" gutterBottom>No recent activity</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2, maxWidth: 280, mx: 'auto' }}>
+                        Activity appears here when tasks, approvals, meetings, and executions happen across your organization.
+                      </Typography>
+                      <Button variant="outlined" size="small" startIcon={<Add />} onClick={() => navigate('/tasks?create')}>
+                        Create your first task
+                      </Button>
+                    </Box>
+                  )}
+                </Box>
+              </CardContent>
+            </Card>
+          )}
+
+          {activeTab === 'actions' && (
+            <Card elevation={1}>
+              <CardContent>
+                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Quick Actions</Typography>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 2 }}>
+                  {quickActionGroups.map((group) => (
+                    <Paper key={group.label} elevation={0} variant="outlined" sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                      <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 600 }}>
+                        {group.label}
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        {group.actions.map((action, actionIdx) => (
+                          <Button
+                            key={`${group.label}-${actionIdx}`}
+                            variant="outlined"
+                            startIcon={action.icon}
+                            onClick={action.onClick || (() => action.href && navigate(action.href))}
+                            fullWidth
+                            sx={{
+                              justifyContent: 'space-between',
+                              textTransform: 'none',
+                              py: 1.25,
+                            }}
+                          >
+                            <Box>{action.label}</Box>
+                            {action.shortcut && (
+                              <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', fontSize: '0.7rem', opacity: 0.7 }}>
+                                {action.shortcut}
+                              </Typography>
+                            )}
+                          </Button>
+                        ))}
+                      </Box>
+                    </Paper>
                   ))}
                 </Box>
-              ) : activity.length > 0 ? (
-                <List dense sx={{ p: 0 }}>
-                  {activity.slice(0, 10).map((item, idx) => {
-                    const config = ACTIVITY_TYPE_CONFIG[item.type];
-                    return (
-                      <ListItem
-                        key={item.id || idx}
-                        disablePadding
-                        sx={{
-                          borderBottom: idx < 9 ? '1px solid' : 'none',
-                          borderColor: 'divider',
-                          '&:last-child': { borderBottom: 'none' },
-                        }}
-                      >
-                        <ListItemButton
-                          onClick={() => item.href && navigate(item.href)}
-                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (item.href) navigate(item.href); }}}
-                          aria-label={item.href ? item.title : undefined}
-                          sx={{
-                            px: 1,
-                            py: 1,
-                            cursor: item.href ? 'pointer' : 'default',
-                          }}
-                        >
-                          <ListItemIcon sx={{ minWidth: 40, color: config.color, flexShrink: 0 }}>
-                            {config.icon}
-                          </ListItemIcon>
-                          <Box sx={{ flex: 1 }}>
-                            <Typography variant="body2" component="span">{item.title}</Typography>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Tooltip title={config.label} arrow>
-                                <Chip
-                                  label={config.label}
-                                  size="small"
-                                  variant="outlined"
-                                  color={config.color as any}
-                                  sx={{
-                                    fontSize: '0.75rem',
-                                    height: 20,
-                                    '& .MuiChip-label': { fontWeight: 600 },
-                                  }}
-                                  icon={
-                                    <Box
-                                      sx={{
-                                        width: 6,
-                                        height: 6,
-                                        borderRadius: '50%',
-                                        bgcolor: config.color,
-                                      }}
-                                    />
-                                  }
-                                />
-                              </Tooltip>
-                              <Typography variant="caption" color="text.secondary">{item.time}</Typography>
-                            </Box>
-                          </Box>
-                        </ListItemButton>
-                      </ListItem>
-                    );
-                  })}
-                </List>
-              ) : (
-                <Box sx={{ py: 4, textAlign: 'center' }}>
-                  <Info fontSize="large" sx={{ mb: 1, color: 'text.secondary' }} />
-                  <Typography variant="body2" color="text.secondary" gutterBottom>No recent activity</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2, maxWidth: 280, mx: 'auto' }}>
-                    Activity appears here when tasks, approvals, meetings, and executions happen across your organization.
-                  </Typography>
-                  <Button variant="outlined" size="small" startIcon={<Add />} onClick={() => navigate('/tasks?create')}>
-                    Create your first task
-                  </Button>
-                </Box>
-              )}
-            </Box>
-          </CardContent>
-        </Card>
-
-        /* Quick Actions */
-        <Card elevation={1} sx={{ height: 'fit-content' }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Quick Actions</Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              {quickActions.map((action, idx) => (
-                <Tooltip key={idx} title={action.onClick ? undefined : (action.href ? 'Navigate' : '')}>
-                  <Button
-                    variant="outlined"
-                    startIcon={action.icon}
-                    onClick={action.onClick || (() => action.href && navigate(action.href))}
-                    fullWidth
-                    sx={{
-                      justifyContent: 'flex-start',
-                      textTransform: 'none',
-                      py: 1,
-                    }}
-                  >
-                    {action.label}
-                  </Button>
-                </Tooltip>
-              ))}
-            </Box>
-            <Divider sx={{ my: 2 }} />
-            <Link href="/organization" underline="hover" variant="caption">
-              Need more? Visit Organization page for full management
-            </Link>
-          </CardContent>
-        </Card>
-      </Box>
+                <Divider sx={{ my: 3 }} />
+                <Link href="/organization" underline="hover" variant="caption">
+                  Need more? Visit Organization page for full management
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </Box>
+      </Paper>
 
       {/* Create Division Dialog */}
       <Dialog open={createDivisionDialogOpen} onClose={() => setCreateDivisionDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -632,7 +929,7 @@ export default function DashboardPage() {
                 required
                 placeholder="Enter role/position"
               />
-              <FormControl fullWidth>
+              <FormControl fullWidth error={divisionOptions.length === 0}>
                 <InputLabel id="invite-division-label">Division</InputLabel>
                 <Select
                   labelId="invite-division-label"
@@ -641,16 +938,16 @@ export default function DashboardPage() {
                   onChange={(e) => setStaffForm(prev => ({ ...prev, division_id: e.target.value as string }))}
                   required
                 >
-                  {divisionOptions.length > 0 ? (
-                    divisionOptions.map((d) => (
-                      <MenuItem key={d.division_id} value={d.division_id}>
-                        {d.name}
-                      </MenuItem>
-                    ))
-                  ) : (
+                  {divisionOptions.map((d) => (
+                    <MenuItem key={d.division_id} value={d.division_id}>
+                      {d.name}
+                    </MenuItem>
+                  ))}
+                  {divisionOptions.length === 0 && (
                     <MenuItem value="" disabled>No divisions available</MenuItem>
                   )}
                 </Select>
+                {divisionOptions.length === 0 && <FormHelperText>Create a division first</FormHelperText>}
               </FormControl>
             </Box>
           </DialogContent>
