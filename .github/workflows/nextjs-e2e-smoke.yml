@@ -1,0 +1,76 @@
+name: Next.js E2E Smoke Tests
+
+on:
+  push:
+    branches: [master, main, 'fix/*', 'feature/*']
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  smoke:
+    name: Next.js E2E Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Start backend server
+        run: npm start &
+        env:
+          NODE_ENV: development
+          PORT: 3334
+
+      - name: Wait for backend to be ready
+        run: |
+          for i in {1..30}; do
+            if curl -s http://localhost:3334/health >/dev/null 2>&1; then
+              echo "Backend server is ready"
+              exit 0
+            fi
+            echo "Waiting for backend... ($i/30)"
+            sleep 2
+          done
+          echo "Backend did not start in time"
+          exit 1
+
+      - name: Start Next.js dev server
+        run: npm run next:dev &
+        env:
+          PORT: 3000
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:3334
+
+      - name: Wait for Next.js to be ready
+        run: |
+          for i in {1..60}; do
+            if curl -s http://localhost:3000 >/dev/null 2>&1; then
+              echo "Next.js server is ready"
+              exit 0
+            fi
+            echo "Waiting for Next.js... ($i/60)"
+            sleep 2
+          done
+          echo "Next.js did not start in time"
+          exit 1
+
+      - name: Run E2E smoke tests
+        run: npx playwright test
+        env:
+          BASE_URL: http://localhost:3000
+
+      - name: Stop servers
+        if: always()
+        run: |
+          pkill -f "next dev" || true
+          pkill -f "next-server" || true
+          pkill -f "npm start" || true
