@@ -199,8 +199,8 @@ export default function ActivityPage() {
 
   const hasActiveFilters = filters.types.length > 0 || filters.search || filters.dateFrom || filters.dateTo;
 
-  const renderSkeletonRow = () => (
-    <TableRow>
+  const renderSkeletonRow = (index: number) => (
+    <TableRow key={index}>
       <TableCell><Skeleton variant="circular" width={32} height={32} /></TableCell>
       <TableCell><Skeleton variant="text" width="60%" /></TableCell>
       <TableCell><Skeleton variant="text" width="80%" /></TableCell>
@@ -331,7 +331,7 @@ export default function ActivityPage() {
       )}
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>
+        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)} aria-live="polite">
           {error}
           <Button
             startIcon={<RefreshOutlined />}
@@ -358,7 +358,7 @@ export default function ActivityPage() {
             </TableHead>
             <TableBody>
               {loading && page === 1 ? (
-                Array.from({ length: 5 }).map(() => renderSkeletonRow())
+                Array.from({ length: 5 }).map((_, index) => renderSkeletonRow(index))
               ) : activity.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} align="center" sx={{ py: 4 }}>

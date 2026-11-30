@@ -157,8 +157,10 @@ export default function DeliverablesPage() {
 
   const fetchQualityThresholds = async () => {
     try {
-      const res = await apiClient.get<{ thresholds: QualityThreshold[] }>('/api/quality-thresholds');
-      setQualityThresholds(res.thresholds || []);
+      const res = await apiClient.get<{ thresholds: QualityThreshold | QualityThreshold[] }>('/api/quality-thresholds');
+      // Normalize to always be an array
+      const thresholds = Array.isArray(res.thresholds) ? res.thresholds : [res.thresholds];
+      setQualityThresholds(thresholds);
     } catch (err) {
       console.error('Failed to fetch quality thresholds:', err);
     }
@@ -866,7 +868,9 @@ export default function DeliverablesPage() {
                       }
                     }}
                   >
-                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 'small' }}>#{threshold.threshold_id.slice(0, 8)}</TableCell>
+                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 'small' }}>
+{threshold.threshold_id ? `#${threshold.threshold_id.slice(0, 8)}` : '—'}
+</TableCell>
                     <TableCell>{threshold.division_id || 'Global'}</TableCell>
                     <TableCell>{threshold.task_type || 'All Types'}</TableCell>
                     <TableCell>

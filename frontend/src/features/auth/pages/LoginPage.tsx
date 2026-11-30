@@ -109,7 +109,9 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit}>
             {error && (
-              <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>
+              <Alert severity="error" sx={{ mb: 3 }} aria-live="polite">
+                {error}
+              </Alert>
             )}
 
             <FormControl fullWidth sx={{ mb: 2 }} size="small">

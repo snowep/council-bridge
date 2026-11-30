@@ -68,7 +68,7 @@ export default function OrganizationPage() {
   if (error) {
     return (
       <Box sx={{ p: 3, textAlign: 'center' }}>
-        <Typography color="error">{error}</Typography>
+        <Typography color="error" aria-live="polite">{error}</Typography>
         <Button
           onClick={fetchData}
           startIcon={<RefreshOutlined />}

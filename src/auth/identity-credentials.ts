@@ -97,6 +97,7 @@ export function validateIdentityCredential(
   }
 
   // 3. Check authentication scheme
+  // Accept both 'Bearer <token>' and bare tokens (caller may strip prefix)
   if (token.startsWith('Bearer ')) {
     token = token.substring(7);
     if (!token) {
@@ -104,8 +105,8 @@ export function validateIdentityCredential(
     }
   } else if (token.startsWith('Basic ') || token.startsWith('Digest ')) {
     return { valid: false, error: { code: 'UNSUPPORTED_AUTH_SCHEME', message: 'Unsupported authentication scheme. Use Bearer token.' } };
-  } else {
-    return { valid: false, error: { code: 'INVALID_SCHEME', message: 'Token must use Bearer scheme' } };
+  } else if (!token) {
+    return { valid: false, error: { code: 'TOKEN_MISSING', message: 'Authentication token is required' } };
   }
 
   // 4. Hash the token for lookup

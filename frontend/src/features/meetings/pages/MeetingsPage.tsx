@@ -108,7 +108,7 @@ const MeetingsPage: React.FC = () => {
   if (error) {
     return (
       <Box sx={{ p: 3, textAlign: 'center' }}>
-          <Alert severity="error" onClose={() => setError(null)}>
+          <Alert severity="error" onClose={() => setError(null)} aria-live="polite">
             {error}
             <Button
               onClick={handleRefresh}

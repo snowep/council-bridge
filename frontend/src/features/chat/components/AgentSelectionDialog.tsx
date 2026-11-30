@@ -137,7 +137,7 @@ export function AgentSelectionDialog({
       sx={{ '& .MuiDialog-paper': { maxHeight: '80vh', overflow: 'hidden' } }}
     >
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h6">Start New Conversation</Typography>
+        <Typography>Start New Conversation</Typography>
         <IconButton onClick={onClose} size="small" aria-label="Close">
           <CloseIcon />
         </IconButton>

@@ -413,7 +413,7 @@ export default function ChatPage() {
             </Paper>
 
             {fetchError && (
-              <Alert severity="error" sx={{ m: 2, mb: 0 }} onClose={() => setFetchError(null)}>
+              <Alert severity="error" sx={{ m: 2, mb: 0 }} onClose={() => setFetchError(null)} aria-live="polite">
                 {fetchError}
                 <Button size="small" onClick={() => selectedConversation && fetchMessages(selectedConversation.participant_id)}>
                   Retry
@@ -451,7 +451,7 @@ export default function ChatPage() {
 
             <Paper sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
               {sendError && (
-                <Alert severity="error" sx={{ mb: 1 }} onClose={() => setSendError(null)}>
+                <Alert severity="error" sx={{ mb: 1 }} onClose={() => setSendError(null)} aria-live="polite">
                   Failed to send: {sendError}
                   <Button size="small" variant="outlined" onClick={retrySend} sx={{ ml: 1 }}>
                     Retry
@@ -466,7 +466,7 @@ export default function ChatPage() {
                     onChange={(e) => setNewMessage(e.target.value)}
                     placeholder="Type a message... (Enter to send, Shift+Enter for new line)"
                     multiline
-                    rows={1}
+                    minRows={1}
                     maxRows={4}
                     size="small"
                     disabled={sending}

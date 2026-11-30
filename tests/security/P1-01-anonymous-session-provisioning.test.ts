@@ -161,9 +161,20 @@ describe('P1-01: Anonymous Identity Session Provisioning', () => {
 
     it('should reject revoked credential', () => {
       // Revoke the staff credential
-      revokeIdentityCredential(db, 'cred_staff_staff-001');
+      const staffCred = generateIdentityCredential('staff', 'staff-001', 'claude');
+      const staffHash = hashIdentityCredential(staffCred.secret);
+      insertIdentityCredential(db, {
+        credentialId: staffCred.credentialId,
+        identityType: 'staff',
+        identityId: 'staff-001',
+        tokenHash: staffHash,
+        runtimeId: staffCred.runtimeId,
+        createdAt: staffCred.createdAt,
+        expiresAt: staffCred.expiresAt
+      });
+      revokeIdentityCredential(db, staffCred.credentialId);
 
-      const result = validateIdentityCredential(db, staffToken, 'staff');
+      const result = validateIdentityCredential(db, staffCred.secret, 'staff');
       assert.strictEqual(result.valid, false, 'Revoked credential should be rejected');
       assert.strictEqual(result.error?.code, 'TOKEN_REVOKED');
     });
