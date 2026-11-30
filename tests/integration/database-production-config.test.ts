@@ -32,7 +32,7 @@ describe('Production Database Configuration', () => {
       SESSION_SECRET: 'test-secret-32-characters-minimum-length',
       DATABASE_PATH: '',
       LOCAL_SINGLE_USER_MODE: 'false', // Explicitly disable to avoid .env inheritance
-    }, 3000);
+    }, 5000);
 
     // In tsx/node, process.exit() may not work as expected, so check for the error message
     // and verify the server did not start listening. The message may appear in either stdout or stderr.

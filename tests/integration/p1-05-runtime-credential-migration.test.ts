@@ -133,7 +133,20 @@ describe('P1-05: Runtime Credential Forward Migration', () => {
       assert.ok(!columnNamesBefore.includes('credential_id'), 'credential_id column should be missing before migration 022');
 
       // Run migration 022 through executor to add missing columns
-      const { ledger, executor } = setupMigrationRunner(db);
+      const { ledger, executor, registry } = setupMigrationRunner(db);
+
+      // Record prerequisite migrations as applied (017-020 create tables/columns that exist in legacy DB)
+      for (const id of ['017', '018', '019', '020']) {
+        const m = registry.getById(id)!;
+        ledger.recordSuccess(id, m.filename, m.checksum, 100, '', 'test',
+          { targetTables: m.targetTables, note: 'legacy_prerequisite' });
+      }
+
+      // Record migration 021 as applied (prerequisite for 022)
+      const m021 = registry.getById('021')!;
+      ledger.recordSuccess('021', m021.filename, m021.checksum, 100, '', 'test',
+        { targetTables: ['runtime_sessions', 'runtime_session_history'], note: 'prerequisite_for_022' });
+
       await executor.executeAll(['022'], { createBackup: false });
 
       // Verify migration is recorded as successful
@@ -220,7 +233,20 @@ describe('P1-05: Runtime Credential Forward Migration', () => {
       );`);
 
       // Run migration 022 through executor
-      const { executor } = setupMigrationRunner(db);
+      const { executor, registry, ledger } = setupMigrationRunner(db);
+
+      // Record prerequisite migrations as applied (017-020 create tables/columns that exist in legacy DB)
+      for (const id of ['017', '018', '019', '020']) {
+        const m = registry.getById(id)!;
+        ledger.recordSuccess(id, m.filename, m.checksum, 100, '', 'test',
+          { targetTables: m.targetTables, note: 'legacy_prerequisite' });
+      }
+
+      // Record migration 021 as applied (prerequisite for 022)
+      const m021 = registry.getById('021')!;
+      ledger.recordSuccess('021', m021.filename, m021.checksum, 100, '', 'test',
+        { targetTables: ['runtime_sessions', 'runtime_session_history'], note: 'prerequisite_for_022' });
+
       await executor.executeAll(['022'], { createBackup: false });
 
       // Verify we can insert a session with generation and credential_id
@@ -260,7 +286,7 @@ describe('P1-05: Runtime Credential Forward Migration', () => {
       );`);
 
       // Run migration 022 multiple times via executor
-      const { ledger, executor } = setupMigrationRunner(db);
+      const { executor } = setupMigrationRunner(db);
 
       await executor.executeAll(['022'], { createBackup: false });
 

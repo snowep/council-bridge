@@ -361,6 +361,16 @@ describe('MCP Execution Guard - Integration Tests', () => {
       // The guard prevents a second execution with a different session/runtime
       // This is the design - switch can occur, but new executions will be rejected
 
+      // Stop heartbeat and permit renewal intervals before releasing permit
+      // These intervals would otherwise continue running and cause "database not open" errors
+      // after the test closes the database in afterEach
+      if (permit.context?.heartbeatInterval) {
+        clearInterval(permit.context.heartbeatInterval);
+      }
+      if (permit.context?.permitRenewalInterval) {
+        clearInterval(permit.context.permitRenewalInterval);
+      }
+
       // Release permit
       await guard.releaseExecutionPermit(permit.context!.executionId);
 
