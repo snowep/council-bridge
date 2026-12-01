@@ -5,13 +5,5 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <html lang="en">
-      <body>
-        <AppProviders>
-          {children}
-        </AppProviders>
-      </body>
-    </html>
-  );
+  return <AppProviders>{children}</AppProviders>;
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { AppProviders } from '@/components/providers/app-providers';
 import { Shell } from '@/components/templates/shell/Shell';
 
 export const metadata: Metadata = {
@@ -15,9 +14,7 @@ export default function DashboardLayout({
   return (
     <html lang="en">
       <body>
-        <AppProviders>
-          <Shell>{children}</Shell>
-        </AppProviders>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );
