@@ -12,6 +12,7 @@ import {
   Timeline as TimelineIcon,
   Person as PersonIcon,
   Settings as SettingsIcon,
+  Chat as ChatIcon,
   CloseOutlined,
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
@@ -25,6 +26,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard', Icon: DashboardIcon },
+  { key: 'chat', label: 'Chat', href: '/chat', Icon: ChatIcon },
   { key: 'council', label: 'Council', href: '/council', Icon: PeopleIcon },
   { key: 'tasks', label: 'Tasks', href: '/tasks', Icon: TaskIcon },
   { key: 'deliverables', label: 'Deliverables', href: '/deliverables', Icon: DescriptionIcon },
