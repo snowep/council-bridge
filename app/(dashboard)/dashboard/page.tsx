@@ -2,14 +2,13 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { Box, Typography, Alert, CircularProgress, IconButton, Tooltip } from '@mui/material';
-import { Refresh as RefreshIcon, Settings as SettingsIcon } from '@mui/icons-material';
+import { Refresh as RefreshIcon, Settings as SettingsIcon, TrendingUp as TrendingUpIcon, People as PeopleIcon, Gavel as GavelIcon, PlayArrow as PlayArrowIcon, Memory as MemoryIcon } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/app-providers';
 import { apiGet, getErrorMessage } from '@/lib/api-client';
 import { DashboardTemplate } from '@/components/templates/dashboard';
 import { StatTile, StatTileData } from '@/components/organisms/dashboard/StatTile';
 import { ThroughputChart, DataPoint } from '@/components/organisms/dashboard/ThroughputChart';
-import { Memory as MemoryIcon, People as PeopleIcon, Gavel as GavelIcon, PlayArrow as PlayArrowIcon, TrendingUp as TrendingUpIcon } from '@mui/icons-material';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -138,7 +137,7 @@ export default function DashboardPage() {
               </IconButton>
             </Tooltip>
             <Tooltip title="Settings" arrow>
-              <IconButton onClick={() => router.push('/dashboard/settings')} size="small" aria-label="Open settings">
+              <IconButton onClick={() => router.push('/settings')} size="small" aria-label="Open settings">
                 <SettingsIcon />
               </IconButton>
             </Tooltip>

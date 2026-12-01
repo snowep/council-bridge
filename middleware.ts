@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 export const config = {
-  matcher: '/',
+  matcher: ['/((?!login|api|_next/static|_next/image|favicon.ico).*)'],
 };
 
 export function middleware(request: any) {

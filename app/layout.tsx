@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AppProviders } from '@/components/providers/app-providers';
+import { Shell } from '@/components/templates/shell/Shell';
 
 export const metadata: Metadata = {
   title: 'Council Bridge',
@@ -15,7 +16,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <Shell>{children}</Shell>
+        </AppProviders>
       </body>
     </html>
   );
