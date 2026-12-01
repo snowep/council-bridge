@@ -110,11 +110,11 @@ All 11 Next.js API route files deleted (actual endpoint count):
 ## 7. Verification Commands and Results
 
 ```bash
-# 1. Start Express backend
-npm run dev  # → Server running on 127.0.0.1:3334 [DEVELOPMENT + LOCAL]
+# 1. Start Express backend (in one terminal)
+npm run backend:dev  # → Server running on 127.0.0.1:3334 [DEVELOPMENT + LOCAL]
 
-# 2. Start Next.js
-npm run next:dev  # → Next.js on 127.0.0.1:3003
+# 2. Start Next.js (in another terminal)
+npm run next:dev  # → Next.js on 127.0.0.1:3000
 
 # 3. Verify proxy reachability
 curl http://127.0.0.1:3003/health

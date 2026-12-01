@@ -204,7 +204,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Start backend server
-        run: npm start &
+        run: npm run backend:start &
         env:
           NODE_ENV: development
           PORT: 3334

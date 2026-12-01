@@ -11,7 +11,7 @@
     "test:e2e:routes": "playwright test tests/e2e/routes.spec.ts",
     "test:security": "tsx --test tests/security/*.test.ts",
     "dev": "next dev",
-    "build": "next build && tsx build-server.ts",
+    "build": "next build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint check src/ app/",
     "lint:fix": "oxlint lint src/ app/ --fix",
@@ -20,7 +20,9 @@
     "next:start": "next start",
     "next:lint": "next lint",
     "test:e2e:smoke": "playwright test",
-    "test:e2e:smoke:headed": "playwright test --headed"
+    "test:e2e:smoke:headed": "playwright test --headed",
+    "backend:dev": "tsx src/server.ts",
+    "backend:start": "tsx src/server.ts"
   },
   "keywords": [],
   "author": "",

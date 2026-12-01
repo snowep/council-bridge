@@ -257,7 +257,7 @@ if (signature) {
 ### BLOCKER 1: Server Not Running (Transient)
 - **Status:** Server is NOT RUNNING initially; must be started to accept connections
 - **Impact:** ECONNREFUSED when clients attempt to connect
-- **Resolution:** Start server with `npm run dev` or `npm start`
+- **Resolution:** Start Express backend with `npm run backend:dev` (for dev) or `npm run backend:start` (for production)
 - **Verification:** Server starts successfully on port 3334
 
 ### ISSUE 1: Hermes Session Route Missing Authentication Middleware

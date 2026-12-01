@@ -29,14 +29,20 @@ npm run typecheck
 # Run tests
 npm test
 
-# Development server (Next.js)
-npm run dev
+# Development: Start Next.js dev server (frontend + proxy)
+npm run next:dev
+
+# Development: Start Express backend separately (for MCP standalone testing)
+npm run backend:dev
 
 # Production build
 npm run build
 
-# Start production server (requires running next build first)
-npm start
+# Production: Start Express backend (requires running next:build first)
+npm run backend:start
+
+# Production: Start Next.js server
+npm run next:start
 ```
 
 ### Development Workflow
@@ -44,14 +50,14 @@ npm start
 The project combines Next.js (frontend) with Express (MCP server):
 
 ```bash
-# Start Next.js dev server (frontend + API routes)
-npm run dev
+# Terminal 1: Start Next.js dev server (frontend + API proxy)
+npm run next:dev
 
-# Or start Express backend separately (for MCP testing)
-npm run next:build && npm start
+# Terminal 2: Start Express backend (for MCP standalone testing)
+npm run backend:dev
 
-# Run Next.js typecheck
-npm run next:typecheck
+# Run type checking
+npm run typecheck
 
 # Run Next.js lint
 npm run next:lint

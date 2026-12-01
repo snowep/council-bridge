@@ -26,7 +26,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Start backend server
-        run: npm start &
+        run: npm run backend:start &
         env:
           NODE_ENV: development
           PORT: 3334
@@ -73,4 +73,5 @@ jobs:
         run: |
           pkill -f "next dev" || true
           pkill -f "next-server" || true
-          pkill -f "npm start" || true
+          pkill -f "backend:dev" || true
+          pkill -f "tsx src/server" || true
