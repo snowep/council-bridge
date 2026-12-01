@@ -27,8 +27,11 @@ import { CouncilChatPanel } from '@/components/organisms/council/CouncilChatPane
 import type { CouncilSeat as CouncilSeatType, Persona, RuntimePersonaAssignment, DiscussionState } from '@/types/api';
 
 // Calculate position on a circle for seats
-const getSeatPosition = (index: number, total: number, radius: number, centerX: number, centerY: number) => {
-  const angle = (Math.PI * 2 * index) / total - Math.PI / 2;
+const getSeatPosition = (seatId: string, total: number, radius: number, centerX: number, centerY: number) => {
+  // Use seat_id hash to deterministic position, avoiding overlap
+  const hash = parseInt(seatId.replace('seat-', ''), 16) || 0;
+  const baseIndex = hash % total;
+  const angle = (Math.PI * 2 * baseIndex) / total - Math.PI / 2;
   const x = centerX + radius * Math.cos(angle);
   const y = centerY + radius * Math.sin(angle);
   return { x, y };
@@ -47,12 +50,7 @@ const getChamberDimensions = (isMobile: boolean, isTablet: boolean) => {
 
 const PRESENCE_CONFIG: Record<string, { label: string; color: string }> = {
   idle: { label: 'Idle', color: '#9e9e9e' },
-  active: { label: 'Active', color: '#4caf50' },
-  speaking: { label: 'Speaking', color: '#0288d1' },
-  away: { label: 'Away', color: '#ff9800' },
   vacant: { label: 'Vacant', color: '#757575' },
-  disconnected: { label: 'Disconnected', color: '#f44336' },
-  connecting: { label: 'Connecting', color: '#ff9800' },
 };
 
 interface CouncilChamberProps {
@@ -324,24 +322,19 @@ export default function CouncilPage() {
   const derivedPresenceMap = useMemo(() => {
     if (seats.data.length === 0) return {};
     const newPresenceMap: Record<string, string> = {};
-    const activeDiscussion = discussionState != null;
     seats.data.forEach(seat => {
       const persona = personas.data.find(p => p.seat_id === seat.seat_id);
       const isVacant = seat.status === 'vacant' || !persona;
       if (isVacant) {
         newPresenceMap[seat.seat_id] = 'vacant';
-      } else if (!activeDiscussion) {
-        newPresenceMap[seat.seat_id] = 'idle';
       } else if (activeSeatId === seat.seat_id) {
-        newPresenceMap[seat.seat_id] = 'speaking';
-      } else if (discussionState?.completed_turns.includes(seat.seat_id)) {
-        newPresenceMap[seat.seat_id] = 'idle';
+        newPresenceMap[seat.seat_id] = 'active';
       } else {
-        newPresenceMap[seat.seat_id] = 'waiting';
+        newPresenceMap[seat.seat_id] = 'idle';
       }
     });
     return newPresenceMap;
-  }, [seats.data, personas.data, discussionState, activeSeatId]);
+  }, [seats.data, personas.data, activeSeatId]);
 
   const handleActivateSeat = useCallback((seat: CouncilSeatType) => {
     console.log('Seat activated:', seat.name, seat.seat_id);

@@ -9,37 +9,27 @@ import {
   IconButton,
   Tooltip,
   Divider,
-  Switch,
   Alert,
+  Switch,
   Chip,
 } from '@mui/material';
-import { RefreshOutlined, SaveOutlined } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
+import { useThemeStore } from '@/components/providers/theme-provider';
+import { RefreshOutlined, SaveOutlined } from '@mui/icons-material';
 
 const SettingsPage: React.FC = () => {
   const router = useRouter();
   const { authContext, isLoading: authLoading } = useAuth();
+  const { mode: themeMode, setMode } = useThemeStore();
   const [error, setError] = useState<string | null>(null);
-
-  // Settings state
   const [showSavedToast, setShowSavedToast] = useState(false);
-  const [lightMode, setLightMode] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [sessionTimeout, setSessionTimeout] = useState(30);
 
   useEffect(() => {
     if (!authLoading && !authContext) {
       router.push('/login');
-    } else if (authContext) {
-      try {
-        const savedLightMode = localStorage.getItem('settings-light-mode');
-        if (savedLightMode !== null) setLightMode(savedLightMode === 'true');
-        const savedNotifications = localStorage.getItem('settings-notifications');
-        if (savedNotifications !== null) setNotificationsEnabled(savedNotifications === 'true');
-        const savedTimeout = localStorage.getItem('settings-session-timeout');
-        if (savedTimeout) setSessionTimeout(parseInt(savedTimeout, 10));
-      } catch { }
     }
   }, [authLoading, authContext, router]);
 
@@ -47,13 +37,28 @@ const SettingsPage: React.FC = () => {
 
   const saveSettings = () => {
     try {
-      localStorage.setItem('settings-light-mode', lightMode.toString());
-      localStorage.setItem('settings-notifications', notificationsEnabled.toString());
-      localStorage.setItem('settings-session-timeout', sessionTimeout.toString());
+      localStorage.setItem('settings-light-mode', themeMode);
+      localStorage.setItem('settings-notifications', String(notificationsEnabled));
+      localStorage.setItem('settings-session-timeout', String(sessionTimeout));
       setShowSavedToast(true);
       setTimeout(() => setShowSavedToast(false), 3000);
-    } catch { }
+    } catch (err) {
+      setError('Failed to save settings');
+    }
   };
+
+  useEffect(() => {
+    if (!authLoading && authContext) {
+      try {
+        const savedLightMode = localStorage.getItem('settings-light-mode');
+        if (savedLightMode !== null) setMode(savedLightMode === 'true' ? 'light' : 'dark');
+        const savedNotifications = localStorage.getItem('settings-notifications');
+        if (savedNotifications !== null) setNotificationsEnabled(savedNotifications === 'true');
+        const savedTimeout = localStorage.getItem('settings-session-timeout');
+        if (savedTimeout) setSessionTimeout(parseInt(savedTimeout, 10));
+      } catch { }
+    }
+  }, [authLoading, authContext, setMode, setNotificationsEnabled, setSessionTimeout]);
 
   if (authLoading) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}><Typography variant="body1">Loading settings...</Typography></Box>;
@@ -79,7 +84,14 @@ const SettingsPage: React.FC = () => {
           <Typography variant="h6">Theme</Typography>
           <Divider />
           <Tooltip title="Toggle theme">
-            <Chip label={lightMode ? 'Dark' : 'Light'} size="small" color={lightMode ? 'primary' : 'secondary'} variant="outlined" sx={{ cursor: 'pointer' }} onClick={() => { setLightMode(!lightMode); saveSettings(); }} />
+            <Chip
+              label={themeMode === 'dark' ? 'Dark' : 'Light'}
+              size="small"
+              color={themeMode === 'dark' ? 'primary' : 'secondary'}
+              variant="outlined"
+              sx={{ cursor: 'pointer' }}
+              onClick={() => { setMode(themeMode === 'dark' ? 'light' : 'dark'); saveSettings(); }}
+            />
           </Tooltip>
         </CardContent>
       </Card>
@@ -88,7 +100,10 @@ const SettingsPage: React.FC = () => {
         <CardContent>
           <Typography variant="h6">Notifications</Typography>
           <Divider />
-          <Switch checked={notificationsEnabled} onChange={(e) => { const t = e.target as HTMLInputElement; if (t) { setNotificationsEnabled(t.checked); saveSettings(); } }} />
+          <Switch
+            checked={notificationsEnabled}
+            onChange={(e) => { const t = e.target as HTMLInputElement; if (t) { setNotificationsEnabled(t.checked); saveSettings(); } }}
+          />
         </CardContent>
       </Card>
 
