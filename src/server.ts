@@ -364,6 +364,15 @@ app.post('/api/auth/session', founderSignatureRateLimit, async (req, res) => {
         user_agent: req.get('user-agent')
       });
 
+      // Set session_token as HttpOnly cookie for middleware compatibility
+      res.cookie('session_token', token, {
+        httpOnly: true,
+        secure: !LOCAL_MODE, // Secure in production, allow non-secure in local dev
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        path: '/',
+      });
+
       return res.json({ session_token: token });
     }
 
@@ -416,6 +425,15 @@ app.post('/api/auth/session', founderSignatureRateLimit, async (req, res) => {
       user_agent: req.get('user-agent')
     });
 
+    // Set session_token as HttpOnly cookie for middleware compatibility
+    res.cookie('session_token', token, {
+      httpOnly: true,
+      secure: !LOCAL_MODE, // Secure in production, allow non-secure in local dev
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      path: '/',
+    });
+
     res.json({ session_token: token });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Unknown error' });
@@ -439,6 +457,14 @@ app.delete('/api/auth/session', authMiddleware, async (req, res) => {
 
     const session_id = parts[0];
     const result = invalidateSession(session_id);
+
+    // Clear session_token cookie on logout
+    res.clearCookie('session_token', {
+      httpOnly: true,
+      secure: !LOCAL_MODE,
+      sameSite: 'lax',
+      path: '/',
+    });
 
     res.json({ revoked: result.invalidated, session_id, error: result.error });
   } catch (error) {
