@@ -5,8 +5,6 @@ export interface ConversationListTemplateProps {
   header?: React.ReactNode;
   searchBar?: React.ReactNode;
   conversationList: React.ReactNode;
-  loading?: boolean;
-  error?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -15,8 +13,6 @@ export function ConversationListTemplate({
   header,
   searchBar,
   conversationList,
-  loading,
-  error,
   children,
 }: ConversationListTemplateProps) {
   return (

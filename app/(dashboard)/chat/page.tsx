@@ -59,7 +59,6 @@ export default function ChatPage() {
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showNewConversationDialog, setShowNewConversationDialog] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [pollingActive, setPollingActive] = useState(true);
@@ -132,7 +131,6 @@ export default function ChatPage() {
   const handleSelectConversation = (conversation: Conversation) => {
     setSelectedConversation(conversation);
     fetchMessages(conversation.participant_id, 0);
-    if (isMobile) setMobileDrawerOpen(false);
   };
 
   const handleNewConversation = (agent: { id: string; name: string; type: string }) => {
@@ -314,7 +312,6 @@ export default function ChatPage() {
       // Escape: Close dialogs/drawer
       if (e.key === 'Escape') {
         setShowNewConversationDialog(false);
-        setMobileDrawerOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -357,8 +354,6 @@ export default function ChatPage() {
           showSearch
         />
       }
-      loading={loading}
-      error={fetchError}
       conversationList={
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           {selectedConversation ? (

@@ -25,14 +25,12 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Divider,
   Stack,
 } from '@mui/material';
 import {
   PlayArrowOutlined,
   RefreshOutlined,
   CheckCircleOutlined,
-  HistoryOutlined,
   ErrorOutlined,
   ScheduleOutlined,
   CancelOutlined,
@@ -40,7 +38,7 @@ import {
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
-import type { ExecutionStatus, ExecutionRequest, ExecutionListResponse, ExecutionHistory } from '@/types/api';
+import type { ExecutionStatus, ExecutionRequest, ExecutionHistory } from '@/types/api';
 import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const statusColors: Record<ExecutionStatus, 'success' | 'warning' | 'error' | 'info' | 'default'> = {

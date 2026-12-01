@@ -1,6 +1,5 @@
 'use client';
 
-import { notFound } from 'next/navigation';
 import { Box, Typography, Button, Container, Paper } from '@mui/material';
 import { RefreshOutlined, HomeOutlined } from '@mui/icons-material';
 

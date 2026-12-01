@@ -1,6 +1,5 @@
 'use client';
 
-import { Box, Typography } from '@mui/material';
 import React from 'react';
 import { EmptyState } from '@/components/atoms/feedback';
 import { ButtonPrimitive, type ButtonPrimitiveProps } from '@/components/atoms/buttons';

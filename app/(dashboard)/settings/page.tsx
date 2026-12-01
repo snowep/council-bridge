@@ -42,7 +42,7 @@ const SettingsPage: React.FC = () => {
       localStorage.setItem('settings-session-timeout', String(sessionTimeout));
       setShowSavedToast(true);
       setTimeout(() => setShowSavedToast(false), 3000);
-    } catch (err) {
+    } catch {
       setError('Failed to save settings');
     }
   };

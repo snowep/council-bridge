@@ -147,7 +147,6 @@ export default function ActivityPage() {
   };
 
   const handleFilterChange = (key: keyof FilterState, value: any) => setFilters(prev => ({ ...prev, [key]: value }));
-  const clearFilters = () => { setFilters({ types: [], search: '', dateFrom: '', dateTo: '' }); setPage(1); fetchActivity(1); };
   const hasActiveFilters = filters.types.length > 0 || filters.search || filters.dateFrom || filters.dateTo;
 
   const renderSkeletonRow = (index: number) => (

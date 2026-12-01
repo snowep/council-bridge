@@ -12,13 +12,6 @@ function getAuthToken(): string | null {
   return localStorage.getItem('session_token');
 }
 
-function handleUnauthorized(): void {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('session_token');
-    window.location.href = '/login';
-  }
-}
-
 async function parseResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get('content-type');
   const isJson = contentType?.includes('application/json');
@@ -49,8 +42,8 @@ export async function apiRequest<T>(
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(options.headers as Record<string, string> || {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : null),
+    ...(options.headers as Record<string, string> | null),
   };
 
   const response = await fetch(url, {

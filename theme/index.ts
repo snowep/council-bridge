@@ -1,4 +1,4 @@
-import { createTheme, type Theme } from '@mui/material/styles';
+import { createTheme } from '@mui/material/styles';
 import { lightPalette, darkPalette } from './palette';
 import { typography } from './typography';
 import { components } from './components';

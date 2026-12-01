@@ -17,7 +17,6 @@ import {
   Alert,
   Card,
   CardContent,
-  Divider,
   Button,
   IconButton,
   Tooltip,
@@ -38,8 +37,6 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { ApprovalRequest, ApprovalResponse, ApprovalStatus } from '@/types/api';
 import { apiGet, getErrorMessage } from '@/lib/api-client';
-
-type ApprovalResponsesResponse = { responses: ApprovalResponse[] };
 
 const ApprovalsPage: React.FC = () => {
   const router = useRouter();
@@ -273,7 +270,7 @@ const ApprovalsPage: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Tooltip title="View Details">
-                      <IconButton onClick={() => { setSelectedApproval(approval); setViewDialogOpen(true); }} aria-label="View details" size="small">
+                      <IconButton onClick={() => fetchApprovalDetails(approval.approval_id)} aria-label="View details" size="small">
                         <VisibilityOutlined />
                       </IconButton>
                     </Tooltip>

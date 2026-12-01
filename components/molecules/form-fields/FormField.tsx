@@ -2,7 +2,6 @@
 
 import { TextField, FormHelperText, Box } from '@mui/material';
 import React from 'react';
-import { ErrorState } from '@/components/atoms/feedback';
 
 export interface FormFieldProps {
   label: string;
