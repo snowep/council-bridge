@@ -57,13 +57,29 @@ export default function LoginPage() {
     const fetchOptions = async () => {
       try {
         const [seatsRes, staffRes, divisionsRes] = await Promise.allSettled([
-          fetch('/api/council/seats').then(r => r.json()).catch(() => ({ data: [] })),
+          fetch('/api/council/seats').then(r => r.json()).catch(() => ({ seats: [] })),
           fetch('/api/staff').then(r => r.json()).catch(() => ({ staff: [] })),
           fetch('/api/divisions').then(r => r.json()).catch(() => ({ divisions: [] })),
         ]);
-        setSeatOptions((seatsRes.status === 'fulfilled' && seatsRes.value?.data ? (seatsRes.value as any).data : []).map((s: any) => ({ value: s.value, label: s.value })));
-        setStaffOptions(staffRes.status === 'fulfilled' && staffRes.value?.staff ? (staffRes.value as any).staff : []);
-        setDivisionOptions(divisionsRes.status === 'fulfilled' && divisionsRes.value?.divisions ? (divisionsRes.value as any).divisions : []);
+        // Map backend responses to { value, label } format
+        setSeatOptions(
+          (seatsRes.status === 'fulfilled' && seatsRes.value?.seats ? seatsRes.value.seats : []).map((s: any) => ({
+            value: s.seat_id,
+            label: s.name || s.seat_id,
+          }))
+        );
+        setStaffOptions(
+          (staffRes.status === 'fulfilled' && staffRes.value?.staff ? staffRes.value.staff : []).map((s: any) => ({
+            value: s.staff_id,
+            label: s.name || s.staff_id,
+          }))
+        );
+        setDivisionOptions(
+          (divisionsRes.status === 'fulfilled' && divisionsRes.value?.divisions ? divisionsRes.value.divisions : []).map((d: any) => ({
+            value: d.division_id,
+            label: d.name || d.division_id,
+          }))
+        );
       } catch {
         // Keep empty arrays on error
       }
@@ -78,7 +94,7 @@ export default function LoginPage() {
     }
   }, [ownerType, seatOptions, staffOptions, divisionOptions]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
