@@ -83,8 +83,17 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
 
+    // Validate owner ID belongs to selected owner type
+    const validOwnerIds = getOwnerIdOptions(ownerType, seatOptions, staffOptions, divisionOptions);
+    const selectedOwner = validOwnerIds.find(opt => opt.value === ownerId);
+
+    if (!selectedOwner) {
+      setError(`Selected owner ID "${ownerId}" is not valid for owner type "${ownerType}"`);
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      // Use the selected owner_type - validate it matches available options
       await login(ownerType, ownerId, runtime);
       clearLoginError();
       router.push('/dashboard');
