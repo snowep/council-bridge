@@ -22,7 +22,7 @@ export function useThemeStore() {
   return context;
 }
 
-// Singleton for cross-component state
+// Default mode for SSR - light is safe default that matches most server renders
 let themeState: {
   mode: ThemeMode;
   listeners: Set<() => void>;
@@ -31,28 +31,52 @@ let themeState: {
 function getThemeState() {
   if (!themeState) {
     themeState = {
-      mode: 'light',
+      mode: 'light', // Default safe value for SSR
       listeners: new Set(),
     };
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('theme_mode') as ThemeMode | null;
-      if (saved === 'light' || saved === 'dark') {
-        themeState.mode = saved;
-      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        themeState.mode = 'dark';
-      }
-    }
   }
   return themeState;
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [, forceUpdate] = useState(0);
+function getStoredTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
 
+  // Try localStorage first
+  try {
+    const saved = localStorage.getItem('theme_mode') as ThemeMode | null;
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+  } catch {}
+
+  // Fallback to system preference
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+
+  return 'light';
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setTheme] = useState<ThemeMode>('light');
+
+  // On mount, read from localStorage (client-only) to match hydrated state
   useEffect(() => {
     const state = getThemeState();
-    const listener = () => forceUpdate((n) => n + 1);
+    const clientTheme = getStoredTheme();
+
+    // Update state if different from SSR default
+    if (clientTheme !== 'light') {
+      state.mode = clientTheme;
+    }
+
+    setTheme(clientTheme);
+
+    const listener = () => {
+      setTheme(state.mode);
+    };
     state.listeners.add(listener);
+
     return () => {
       state.listeners.delete(listener);
     };
@@ -61,19 +85,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setMode = useCallback((mode: ThemeMode) => {
     const state = getThemeState();
     state.mode = mode;
+
+    // Persist to localStorage
     try {
       localStorage.setItem('theme_mode', mode);
     } catch {}
+
     state.listeners.forEach((listener) => listener());
   }, []);
 
-  const currentMode = getThemeState().mode;
-  const theme = currentMode === 'dark' ? darkTheme : lightTheme;
+  const themeObj = theme === 'dark' ? darkTheme : lightTheme;
 
-  const value: ThemeContextValue = { mode: currentMode, setMode, theme };
+  const value: ThemeContextValue = { mode: theme, setMode, theme: themeObj };
 
   return (
-    <MuiThemeProvider theme={theme}>
+    <MuiThemeProvider theme={themeObj}>
       <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
     </MuiThemeProvider>
   );
