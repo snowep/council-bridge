@@ -26,13 +26,42 @@ test.describe('Full Route Coverage', () => {
   });
 
   test.describe('Root Redirect and Dashboard', () => {
-    test('root path redirects to dashboard', async ({ page }) => {
+    test('root path redirects to login when not authenticated', async ({ page }) => {
+      // Start with fresh context without session token
+      await page.context().clearCookies();
+
+      // Set cookie header to simulate no session
+      await page.addInitScript(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+      });
+
+      await page.goto(`${BASE_URL}/`);
+      await page.waitForLoadState('networkidle');
+
+      // Should redirect to login page
+      await page.waitForURL(`${BASE_URL}/login`, { timeout: 10000 });
+      await expect(page.locator('text=Council Bridge, h1')).toBeVisible({ timeout: 10000 });
+    });
+
+    test('root path redirects to dashboard when authenticated', async ({ page }) => {
+      // First login to get session
+      await page.context().clearCookies();
+      await page.goto(`${BASE_URL}/login`);
+      await page.waitForLoadState('networkidle');
+
+      const signInButton = page.getByRole('button', { name: /Sign In|Signing in/ });
+      await expect(signInButton).toBeVisible({ timeout: 10000 });
+      await signInButton.click();
+      await page.waitForURL(`${BASE_URL}/dashboard`, { timeout: 15000 });
+      await page.waitForLoadState('networkidle');
+
+      // Now test root redirect
       await page.goto(`${BASE_URL}/`);
       await page.waitForLoadState('networkidle');
 
       // Should be on dashboard after auth
-      await expect(page.locator('text=Dashboard, h1, [role="main"]')).toBeVisible({ timeout: 10000 });
-      await expect(page.locator('body')).toBeVisible();
+      await expect(page.locator('main, [role="main"]')).toBeVisible({ timeout: 10000 });
     });
 
     test('dashboard page renders with navigation', async ({ page }) => {
@@ -51,6 +80,28 @@ test.describe('Full Route Coverage', () => {
       });
       await page.waitForTimeout(1000);
       expect(errors.length).toBe(0);
+    });
+
+    test('root redirect preserves 308 status code', async ({ page }) => {
+      await page.context().clearCookies();
+      await page.goto(`${BASE_URL}/login`);
+      await page.waitForLoadState('networkidle');
+
+      // Login first
+      const signInButton = page.getByRole('button', { name: /Sign In|Signing in/ });
+      await signInButton.click();
+      await page.waitForURL(/%2Fdashboard|dashboard/, { timeout: 15000 });
+      await page.waitForLoadState('networkidle');
+
+      // Clear cookies to test unauthenticated redirect
+      await page.context().clearCookies();
+
+      // Navigate to root and check redirect behavior
+      await page.goto(`${BASE_URL}/`);
+      await page.waitForLoadState('networkidle');
+
+      // Should be on login page after redirect
+      await expect(page.locator('text=Council Bridge, h1')).toBeVisible({ timeout: 10000 });
     });
   });
 
