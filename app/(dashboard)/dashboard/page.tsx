@@ -47,7 +47,7 @@ export default function DashboardPage() {
           change: { value: activeAgents - (totalAgents - activeAgents), period: 'vs total' },
           status: activeAgents === totalAgents && totalAgents > 0 ? 'nominal' : activeAgents > 0 ? 'warning' : 'critical',
           icon: <PeopleIcon fontSize="medium" />,
-          onClick: () => router.push('/dashboard/activity'),
+          onClick: () => router.push('/activity'),
         },
         {
           label: 'Pending Approvals',
@@ -55,7 +55,7 @@ export default function DashboardPage() {
           change: { value: pendingApprovals, period: 'awaiting review' },
           status: pendingApprovals === 0 ? 'nominal' : pendingApprovals <= 5 ? 'warning' : 'critical',
           icon: <GavelIcon fontSize="medium" />,
-          onClick: () => router.push('/dashboard/approvals'),
+          onClick: () => router.push('/approvals'),
         },
         {
           label: 'Execution Queue',
@@ -63,7 +63,7 @@ export default function DashboardPage() {
           change: { value: pendingExecutions, period: 'queued' },
           status: pendingExecutions === 0 ? 'nominal' : pendingExecutions <= 10 ? 'warning' : 'critical',
           icon: <PlayArrowIcon fontSize="medium" />,
-          onClick: () => router.push('/dashboard/executions'),
+          onClick: () => router.push('/executions'),
         },
         {
           label: 'Active Divisions',
@@ -71,7 +71,7 @@ export default function DashboardPage() {
           change: { value: activeDivisions, period: 'of ' + divisions.length },
           status: activeDivisions === divisions.length && divisions.length > 0 ? 'nominal' : activeDivisions > 0 ? 'warning' : 'critical',
           icon: <MemoryIcon fontSize="medium" />,
-          onClick: () => router.push('/dashboard/council'),
+          onClick: () => router.push('/council'),
         },
       ]);
 
