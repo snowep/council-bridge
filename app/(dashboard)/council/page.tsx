@@ -80,11 +80,34 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
 }) => {
   const { width, height, centerX, centerY, outerRadius, innerRadius } = getChamberDimensions(isMobile, isTablet);
 
+  // Create placeholder seat for UI when backend has fewer than 11 seats
+  const getPlaceholderSeat = (index: number): CouncilSeatType => ({
+    seat_id: `placeholder-${index}`,
+    name: `Seat ${index + 1}`,
+    status: 'vacant',
+    is_founder: false,
+    description: 'Placeholder - waiting for assignment',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+
   // Sort seats in logical order (1-11) for DOM/keyboard navigation, not visual position
+  // Create placeholder seats if backend returns fewer than 11
   const sortedSeats = useMemo(() => {
     const founderSeats = seats.filter(s => s.is_founder).sort((a, b) => a.seat_id.localeCompare(b.seat_id));
     const regularSeats = seats.filter(s => !s.is_founder).sort((a, b) => a.seat_id.localeCompare(b.seat_id));
-    return [...founderSeats, ...regularSeats].slice(0, 11);
+
+    // Total seats needed: 11, include placeholders for missing ones
+    const allSeats = [...founderSeats, ...regularSeats];
+    const seatCount = Math.min(allSeats.length, 11);
+
+    // Pad with placeholders to ensure 11 total seats
+    const paddedSeats = allSeats.slice(0, seatCount);
+    while (paddedSeats.length < 11) {
+      paddedSeats.push(getPlaceholderSeat(paddedSeats.length));
+    }
+
+    return paddedSeats;
   }, [seats]);
 
   // Calculate positions for visual layout (separate from DOM order)

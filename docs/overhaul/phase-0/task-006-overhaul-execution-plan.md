@@ -372,6 +372,18 @@ sqlite3 data/council.db "SELECT seat_id, name, is_founder FROM council_seats WHE
 | T-048 | Create `runtime/ownership.ts` | T-034 |
 | T-049 | Drop `runtime_control` table | T-034 |
 | T-050 | Production deployment config | T-040..T-049 |
+| T-051 | Responsive layout implementation | T-034 |
+| T-052 | Full 11-seat Council Chamber | T-034 |
+| T-053 | Six division mini-offices | T-034 |
+
+#### Phase 3 UI Requirements (not in original T-006 table)
+
+| Task ID | Title | Depends On |
+|---------|-------|------------|
+| T-051 | Fully responsive desktop/tablet/mobile layouts | T-050 |
+| T-052 | Complete 11-seat Council Chamber with roles/statuses | T-034 |
+| T-053 | Six division mini-offices with heads and specialists | T-034 |
+| T-054 | Page-specific responsive navigation, tables, dialogs | T-051 |
 
 ---
 
@@ -410,9 +422,12 @@ sqlite3 data/council.db "SELECT seat_id, name, is_founder FROM council_seats WHE
 | G-3.1 | Single Next.js deployment | `vercel deploy` or `next start` works |
 | G-3.2 | `grep -r "legacy.ts" src/` | Zero matches |
 | G-3.3 | `grep -r "runtime-types" src/` | Single export from `runtime/runtime-types.ts` |
-| G-3.4 | `sqlite3 data/council.db ".tables" | grep runtime_control` | No result (table dropped) |
+| G-3.4 | `sqlite3 data/council.db ".tables" \| grep runtime_control` | No result (table dropped) |
 | G-3.5 | All atomicity hotspots fixed | Runtime switch, execution permit, staff activation in single transactions |
 | G-3.6 | Production deployment verified | Live URL serves all functionality |
+| G-3.7 | Responsive layouts verified | Desktop/tablet/mobile verification |
+| G-3.8 | Council Chamber complete | All 11 seats with roles and statuses display |
+| G-3.9 | Division mini-offices implemented | 6 divisions with heads and grouped specialists |
 
 ---
 
@@ -453,10 +468,10 @@ sqlite3 data/council.db "SELECT seat_id, name, is_founder FROM council_seats WHE
 | Phase | Status | Authorization Required |
 |-------|--------|------------------------|
 | Phase 0 (Tasks 001-006) | ✅ Complete | — |
-| Phase 1 (Tasks 007-020) | ⏳ Pending | **Explicit approval to begin Task 007** |
-| Phase 2 (Tasks 021-034) | 🚫 Blocked | Phase 1 gate pass + B-001 resolved |
+| Phase 1 (Tasks 007-020) | ✅ Complete | — |
+| Phase 2 (Tasks 021-034) | 🚫 Blocked | B-001 resolved |
 | Phase 3 (Tasks 040-050) | 🚫 Blocked | Phase 2 gate pass |
 
 ---
 
-**Next Action**: Await explicit approval to begin **Task 007: Initialize Next.js 15 Project (T-001)**.
+**Next Action**: Phase 1 complete. Dashboard route verified at `/dashboard` (not `/`). API proxy, Zod v4, Next.js 15 migration all complete. Proceed to Phase 2 → resolve B-001 (migration runner).

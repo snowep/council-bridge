@@ -215,7 +215,7 @@ export interface MemoryEntry {
 export interface AuthContext {
   owner_type: 'founder' | 'staff' | 'division' | 'seat';
   owner_id: string;
-  runtime: 'claude' | 'hermes';
+  runtime: 'claude' | 'hermes'; // Note: 'hermes' preserved for backward compatibility with existing sessions
   session_id: string;
   permissions: string[];
   expires_at: number;

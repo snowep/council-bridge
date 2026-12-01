@@ -11,11 +11,5 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <html lang="en">
-      <body>
-        <Shell>{children}</Shell>
-      </body>
-    </html>
-  );
+  return <Shell>{children}</Shell>;
 }

@@ -12,9 +12,10 @@ MCP server and REST API for structured multi-agent collaboration. Provides a mes
 - REST API routes in `src/api/routes/`
 - Database layer in `src/infrastructure/database/`
 
-**Frontend**: React 19 + Vite + MUI 9 (Material UI)
-- Located in `frontend/`
+**Frontend**: Next.js 15 + App Router + MUI 9 (Material UI)
+- Located in `app/` directory
 - Communicates with backend via REST API
+- Uses `/pages` API routes for session management
 
 ## Quick Start
 
@@ -28,11 +29,32 @@ npm run typecheck
 # Run tests
 npm test
 
-# Development server (with hot reload)
+# Development server (Next.js)
 npm run dev
 
-# Production server
+# Production build
+npm run build
+
+# Start production server (requires running next build first)
 npm start
+```
+
+### Development Workflow
+
+The project combines Next.js (frontend) with Express (MCP server):
+
+```bash
+# Start Next.js dev server (frontend + API routes)
+npm run dev
+
+# Or start Express backend separately (for MCP testing)
+npm run next:build && npm start
+
+# Run Next.js typecheck
+npm run next:typecheck
+
+# Run Next.js lint
+npm run next:lint
 ```
 
 ## Configuration

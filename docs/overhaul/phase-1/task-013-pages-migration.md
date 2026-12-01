@@ -11,7 +11,7 @@ All 15 in-scope pages have been successfully migrated from the Vite frontend to 
 | # | Page | Route | Status |
 |---|------|-------|--------|
 | 1 | Login | `/login` | ✅ Migrated |
-| 2 | Dashboard | `/` | ✅ Migrated |
+| 2 | Dashboard | `/dashboard` | ✅ Migrated |
 | 3 | Approvals | `/approvals` | ✅ Migrated |
 | 4 | Deliverables | `/deliverables` | ✅ Migrated |
 | 5 | Tasks | `/tasks` | ✅ Migrated |
@@ -34,13 +34,12 @@ All 15 in-scope pages have been successfully migrated from the Vite frontend to 
 ## Routes Created/Modified
 
 ### Pages (app/)
-- `app/page.tsx` - Root page
+- `app/(dashboard)/dashboard/page.tsx` - Dashboard home (route: `/dashboard`)
 - `app/(auth)/login/page.tsx` - Login page
 - `app/(dashboard)/activity/page.tsx` - Activity feed
 - `app/(dashboard)/approvals/page.tsx` - Approval requests page
 - `app/(dashboard)/chat/page.tsx` - Chat interface
 - `app/(dashboard)/council/page.tsx` - Council chamber
-- `app/(dashboard)/dashboard/page.tsx` - Dashboard home
 - `app/(dashboard)/deliverables/page.tsx` - Deliverables tracking
 - `app/(dashboard)/executions/page.tsx` - Execution requests
 - `app/(dashboard)/meetings/page.tsx` - Meeting scheduler

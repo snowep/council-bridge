@@ -7,6 +7,7 @@ import { StatusChip } from '@/components/molecules/status';
 
 interface Persona {
   name: string;
+  role?: string;
 }
 
 interface CouncilSeat {
@@ -303,7 +304,29 @@ export function CouncilSeat({
             }}
           >
             {persona.name}
+            {persona.role && ` • ${persona.role}`}
           </Typography>
+        )}
+        {/* Replaceable status indicator */}
+        {seat.status === 'replaceable' && !seat.is_founder && !isVacant && (
+          <Chip
+            label="REPLACEABLE"
+            size="small"
+            variant="outlined"
+            sx={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              whiteSpace: 'nowrap',
+              fontSize: '0.4rem',
+              fontWeight: 600,
+              height: 16,
+              borderColor: '#81d4fa',
+              color: '#81d4fa',
+              backgroundColor: 'rgba(0, 0, 0, 0.3)',
+              '& .MuiChip-label': { padding: '0 4px' },
+            }}
+          />
         )}
       </Box>
     </Tooltip>

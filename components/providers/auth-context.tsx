@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
-import type { AuthContext } from '../../frontend/src/shared/types/api';
+import type { AuthContext } from '@/types/api';
 import { apiGet, apiPost, apiDelete } from '@/lib/api-client';
 
 const LOCAL_SINGLE_USER_MODE = process.env.NEXT_PUBLIC_LOCAL_SINGLE_USER_MODE === 'true';

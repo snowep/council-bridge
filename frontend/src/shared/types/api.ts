@@ -63,6 +63,7 @@ export interface Persona {
   persona_id: string;
   seat_id: string;
   name: string;
+  role?: string;
   description: string;
   traits: string;
   created_at: string;

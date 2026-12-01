@@ -10,21 +10,23 @@
 
 ## 3. Audit Findings Summary
 
-All 8 migrated Next.js API routes have authoritative Express implementations:
+All 11 Next.js API routes have authoritative Express implementations:
 
 | Next.js Route | Express Endpoint | Status |
 |---------------|------------------|--------|
-| `/api/auth/session` (POST, DELETE) | `/api/auth/session` | ✅ Match |
+| `/api/auth/session` (POST) | `/api/auth/session` | ✅ Match |
 | `/api/auth/status` (GET) | `/api/auth/status` | ✅ Match |
 | `/api/council/seats` (GET) | `/api/council/seats` | ✅ Match |
 | `/api/approvals` (GET) | `/api/approvals` | ✅ Match |
+| `/api/approvals/[id]` (GET) | `/api/approvals/:id` | ✅ Match |
+| `/api/approvals/[id]/responses` (GET) | `/api/approvals/:id/responses` | ✅ Match |
 | `/api/approvals/pending-count` (GET) | `/api/approvals/pending-count` | ✅ Match |
 | `/api/executions` (GET) | `/api/executions` | ✅ Match |
 | `/api/executions/pending-count` (GET) | `/api/executions/pending-count` | ✅ Match |
 | `/api/divisions` (GET) | `/api/divisions` | ✅ Match |
 | `/api/staff` (GET) | `/api/staff` | ✅ Match |
 
-**Zero missing endpoints**. Every Next.js mock route has a real, production-ready Express implementation.
+**11 total endpoints verified.** All Express endpoints registered in `src/api/routes/`. No missing handlers.
 
 ## 4. Proxy Architecture Selected: Next.js Rewrites
 
@@ -51,7 +53,7 @@ async rewrites() {
 ## 5. API Integration Results
 
 ### Mock Routes Removed
-All 12 Next.js API route files deleted (8 endpoints + supporting files):
+All 11 Next.js API route files deleted (actual endpoint count):
 - `app/api/auth/session/route.ts`
 - `app/api/auth/status/route.ts`
 - `app/api/council/seats/route.ts`
@@ -59,7 +61,6 @@ All 12 Next.js API route files deleted (8 endpoints + supporting files):
 - `app/api/approvals/[id]/route.ts`
 - `app/api/approvals/[id]/responses/route.ts`
 - `app/api/approvals/pending-count/route.ts`
-- `app/api/approvals/data.ts`
 - `app/api/executions/route.ts`
 - `app/api/executions/pending-count/route.ts`
 - `app/api/divisions/route.ts`
@@ -68,15 +69,17 @@ All 12 Next.js API route files deleted (8 endpoints + supporting files):
 ### Real Backend Responses Verified
 | Endpoint | Response | Status |
 |----------|----------|--------|
-| `/api/council/seats` | 11 seats (3 permanent + 8 vacant) | ✅ |
-| `/api/staff` | 50 staff agents | ✅ |
+| `/api/council/seats` | 11 seats (4 founders + 7 vacant) | ✅ |
+| `/api/staff` | 51 staff agents (total_count: 51) | ✅ |
 | `/api/divisions` | 6 divisions | ✅ |
-| `/api/approvals` | [] (empty, authorized) | ✅ |
-| `/api/executions` | [] (empty, authorized) | ✅ |
-| `/api/approvals/pending-count` | `{"pending_count":0}` | ✅ |
-| `/api/executions/pending-count` | `{"pending_count":0}` | ✅ |
+| `/api/approvals` | {"approvals":[],"total_count":0,"limit":50,"offset":0} | ✅ |
+| `/api/executions` | {"executions":[],"total_count":0,"limit":50,"offset":0} | ✅ |
+| `/api/approvals/pending-count` | {"pending_count":0} | ✅ |
+| `/api/executions/pending-count` | {"pending_count":0} | ✅ |
 | `/api/auth/session` (POST) | Returns valid session token | ✅ |
 | `/api/auth/status` (GET) | Returns authenticated session | ✅ |
+| `/api/approvals/:id` (GET) | Returns approval detail | ✅ |
+| `/api/approvals/:id/responses` (GET) | Returns approval responses | ✅ |
 
 ### Authentication Preserved
 - Session token format: `session_id|timestamp|random|signature` (pipe-delimited)
@@ -159,7 +162,10 @@ npm run next:build
 
 ## 8. Remaining Blockers: NONE
 
-All 8 endpoints integrated. No missing Express endpoints. No database changes. No auth regressions.
+All 11 endpoints integrated via rewrite proxy. Verification confirmed:
+- Approval detail (`/api/approvals/:id`) → Express `/api/approvals/:id` ✅
+- Approval responses (`/api/approvals/:id/responses`) → Express `/api/approvals/:id/responses` ✅
+- No missing Express endpoints. No database changes. No auth regressions.
 
 ## 9. Known Limitations
 
@@ -169,9 +175,6 @@ All 8 endpoints integrated. No missing Express endpoints. No database changes. N
 
 ## 10. Commit Status
 
-Changes staged for commit:
-```bash
-git add next.config.mjs
-git rm app/api/approvals/... (12 files)
-git commit -m "feat: integrate Next.js with Express via rewrites; remove all mock API routes"
-```
+- **Task 015 commit SHA**: `2e2f4a1` (current HEAD)
+- Previous `8ff7869` was cleanup commit (removed `.next/` artifacts, not API changes)
+- Next.js integration achieved via `next.config.mjs` rewrites, not explicit route handlers

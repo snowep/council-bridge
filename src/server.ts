@@ -310,8 +310,17 @@ app.post('/api/auth/session', founderSignatureRateLimit, async (req, res) => {
       return res.status(400).json({ error: 'Invalid owner_type' });
     }
 
-    if (!['claude', 'hermes'].includes(runtime)) {
-      return res.status(400).json({ error: 'Invalid runtime' });
+    // Only Claude Code is supported for new sessions (Hermes integration disabled per Phase 1 scope)
+    if (!['claude'].includes(runtime)) {
+      return res.status(400).json({ error: 'Invalid runtime. Only claude runtime is supported for new sessions.' });
+    }
+
+    // Reject Hermes runtime assignments for new sessions (preserve historical Hermes records)
+    if (runtime === 'hermes') {
+      return res.status(400).json({
+        error: 'Hermes integration is disabled for new sessions. Historical Hermes records are preserved.',
+        code: 'HERMES_DISABLED'
+      });
     }
 
     // Founder session provisioning - requires founder signature in production

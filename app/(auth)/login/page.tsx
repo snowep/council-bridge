@@ -199,7 +199,7 @@ export default function LoginPage() {
               size="large"
               fullWidth
               disabled={submitting || isLoading}
-              startIcon={submitting || isLoading && <span />}
+              startIcon={(submitting || isLoading) && <span />}
             >
               {submitting || isLoading ? 'Signing in...' : 'Sign In'}
             </Button>

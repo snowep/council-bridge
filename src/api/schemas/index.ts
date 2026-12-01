@@ -3,10 +3,10 @@
 
 import { z } from 'zod/v4';
 
-// Pagination
+// Pagination - using z.int() per T-013
 export const PaginationSchema = z.object({
-  limit: z.coerce.number().int().positive().max(100).default(50),
-  offset: z.coerce.number().int().nonnegative().default(0),
+  limit: z.number().int().positive().max(100).default(50),
+  offset: z.number().int().nonnegative().default(0),
 });
 export type PaginationInput = z.infer<typeof PaginationSchema>;
 
@@ -14,7 +14,7 @@ export type PaginationInput = z.infer<typeof PaginationSchema>;
 export const CreateSessionSchema = z.object({
   owner_type: z.enum(['founder', 'staff', 'division', 'seat']),
   owner_id: z.string().min(1).max(255),
-  runtime: z.enum(['claude', 'hermes']),
+  runtime: z.enum(['claude']), // Only Claude runtime allowed - hermes disabled
   founder_signature: z.string().optional(),
   founder_timestamp: z.string().optional(),
   founder_nonce: z.string().optional(),
@@ -90,7 +90,7 @@ export const RegisterStaffSchema = z.object({
   name: z.string().min(1).max(255),
   role: z.string().min(1).max(255),
   division_id: z.string().min(1).max(255),
-  runtime_instances: z.array(z.enum(['claude', 'hermes'])).default([]),
+  runtime_instances: z.array(z.enum(['claude'])).default([]), // Only claude runtime allowed
   permissions: z.array(z.string()).default([]),
   status: z.enum(['active', 'inactive', 'terminated']).default('inactive'),
 });

@@ -106,16 +106,14 @@ router.get('/constitution', asyncHandler(async (req: Request, res: Response) => 
 }));
 
 // GET /api/council/runtime-assignments - Get council runtime persona assignments
+// Note: Only returns Claude assignments (Hermes integration disabled per Phase 1 scope)
+// Historical Hermes records are preserved in database but not exposed via API
 router.get('/runtime-assignments', asyncHandler(async (req: Request, res: Response) => {
   requireAuth(req);
 
   const claudeAssignments = db.query('SELECT * FROM runtime_personas WHERE runtime = ?', ['claude']) as any[];
-  const hermesAssignments = db.query('SELECT * FROM runtime_personas WHERE runtime = ?', ['hermes']) as any[];
 
-  const assignments = [
-    ...claudeAssignments.map((a: any) => ({ runtime: 'claude', persona_id: a.persona_id })),
-    ...hermesAssignments.map((a: any) => ({ runtime: 'hermes', persona_id: a.persona_id })),
-  ];
+  const assignments = claudeAssignments.map((a: any) => ({ runtime: 'claude', persona_id: a.persona_id }));
 
   res.json({ data: assignments });
 }));

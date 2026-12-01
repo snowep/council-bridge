@@ -1,5 +1,6 @@
 // Runtime Lifecycle API Routes
 // Phase 10: Single Active Runtime Management
+// Phase 11: Claude-only mode (Hermes integration disabled, historical records preserved)
 
 import { Router, Request, Response } from 'express';
 import { getRuntimeLifecycleManager } from '../../runtime/lifecycle.js';
@@ -10,8 +11,8 @@ import { databaseInstance as db } from '../../database.js';
 
 const router = Router();
 
-// Validation schemas
-const runtimeSchema = z.enum(['claude', 'hermes']);
+// Validation schemas - Claude-only for new connections
+const runtimeSchema = z.enum(['claude']);
 const sessionIdSchema = z.string().uuid().optional();
 const clientIpSchema = z.string().optional();
 const userAgentSchema = z.string().optional();

@@ -4,35 +4,38 @@
 
 | Feature/Page | HTTP Method | Request Path | Next.js Implementation | Express Endpoint | Status |
 |--------------|-------------|--------------|------------------------|------------------|--------|
-| Login Page | POST | /api/auth/session | Next.js API route | `/api/auth/session` | ✅ Match |
-| Session Status | GET | /api/auth/status | Next.js API route | `/api/auth/status` | ✅ Match |
-| Council Seats | GET | /api/council/seats | Next.js API route | `/api/council/seats` | ✅ Match |
-| Approvals List | GET | /api/approvals | Next.js API route | `/api/approvals` | ✅ Match |
-| Approvals Pending Count | GET | /api/approvals/pending-count | Next.js API route | `/api/approvals/pending-count` | ✅ Match |
-| Executions List | GET | /api/executions | Next.js API route | `/api/executions` | ✅ Match |
-| Executions Pending Count | GET | /api/executions/pending-count | Next.js API route | `/api/executions/pending-count` | ✅ Match |
-| Divisions List | GET | /api/divisions | Next.js API route | `/api/divisions` | ✅ Match |
+| Login Page | POST | /api/auth/session | Rewrite to Express | `/api/auth/session` | ✅ Match |
+| Session Status | GET | /api/auth/status | Rewrite to Express | `/api/auth/status` | ✅ Match |
+| Council Seats | GET | /api/council/seats | Rewrite to Express | `/api/council/seats` | ✅ Match |
+| Approvals List | GET | /api/approvals | Rewrite to Express | `/api/approvals` | ✅ Match |
+| Approval Detail | GET | /api/approvals/[id] | Rewrite to Express | `/api/approvals/:id` | ✅ Match |
+| Approval Responses | GET | /api/approvals/[id]/responses | Rewrite to Express | `/api/approvals/:id/responses` | ✅ Match |
+| Approvals Pending Count | GET | /api/approvals/pending-count | Rewrite to Express | `/api/approvals/pending-count` | ✅ Match |
+| Executions List | GET | /api/executions | Rewrite to Express | `/api/executions` | ✅ Match |
+| Executions Pending Count | GET | /api/executions/pending-count | Rewrite to Express | `/api/executions/pending-count` | ✅ Match |
+| Divisions List | GET | /api/divisions | Rewrite to Express | `/api/divisions` | ✅ Match |
+| Staff List | GET | /api/staff | Rewrite to Express | `/api/staff` | ✅ Match |
 
 ## 2. Audit Findings
 
 ### ✅ Endpoints Already Implemented in Express:
-- All 8 Next.js API routes have matching Express endpoints
+- All 11 Next.js API routes have matching Express endpoints
 - All endpoints support required authentication and authorization
 - Express handles session validation, permissions, and business logic
+- Approval detail (`/api/approvals/:id`) and responses (`/api/approvals/:id/responses`) handlers confirmed in Express
 
 ### ✅ Next.js Implements Only:
-- None - all 8 routes have matching Express endpoints
+- None - all 11 routes use rewrites to proxy to Express
 
-### ✅ Mock-Data API Handlers (Identified):
-- `/api/approvals/[id]/responses` - uses `mockApprovals` and `mockResponses` arrays
-- `/api/executions/pending-count` - uses `mockPendingCount` array
-- `/api/approvals/pending-count` - uses `mockPendingCount` array
+### ✅ Mock-Data API Handlers: DELETED
+- All mock data handlers removed during migration
+- No mock arrays remain in `app/api/` directory
 
 ### ✅ Missing or Mismatched Endpoints:
-- None - all 8 routes have matching Express endpoints
+- None - all 11 routes have matching Express endpoints
 
 ### ✅ Duplicate API Implementations:
-- None - Next.js routes are thin wrappers that delegate to Express
+- None - Next.js routes delegate to Express via rewrites
 
 ### ✅ Vite-Specific API Configuration:
 - No Vite-specific API configuration remains in Next.js
