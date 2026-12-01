@@ -1,4 +1,11 @@
+import type { Metadata } from 'next';
 import { AppProviders } from '@/components/providers/app-providers';
+import { Shell } from '@/components/templates/shell/Shell';
+
+export const metadata: Metadata = {
+  title: 'Council Bridge',
+  description: 'Governance platform for AI agent coordination',
+};
 
 export default function DashboardLayout({
   children,
@@ -6,8 +13,12 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <AppProviders>
-      {children}
-    </AppProviders>
+    <html lang="en">
+      <body>
+        <AppProviders>
+          <Shell>{children}</Shell>
+        </AppProviders>
+      </body>
+    </html>
   );
 }
