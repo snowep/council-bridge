@@ -62,8 +62,8 @@ const MemoryPage: React.FC = () => {
       setError(null);
       const params = new URLSearchParams();
       if (searchValue) params.set('search', searchValue);
-      const response = await apiGet<{ memories: MemoryEntry[] }>(`/api/memory?${params.toString()}`);
-      setMemories(Array.isArray(response.memories) ? response.memories : []);
+      const response = await apiGet<{ entries: MemoryEntry[] }>(`/api/memory?${params.toString()}`);
+      setMemories(Array.isArray(response.entries) ? response.entries : []);
     } catch (err) {
       const message = getErrorMessage(err, 'Failed to fetch memories');
       setError(message);
@@ -83,8 +83,8 @@ const MemoryPage: React.FC = () => {
   const fetchMemoryDetails = async (memoryId: string) => {
     if (!authContext) return;
     try {
-      const response = await apiGet<{ memory: MemoryEntry }>(`/api/memory/${memoryId}`);
-      setSelectedMemory(response.memory);
+      const response = await apiGet<{ entry: MemoryEntry }>(`/api/memory/${memoryId}`);
+      setSelectedMemory(response.entry);
       setViewDialogOpen(true);
     } catch (err) {
       const message = getErrorMessage(err, 'Failed to fetch memory details');
@@ -101,7 +101,7 @@ const MemoryPage: React.FC = () => {
   const confirmDelete = async () => {
     if (!memoryToDelete || !authContext) return;
     try {
-      await apiPost(`/api/memory/${memoryToDelete.memory_id}`, {});
+      await apiPost(`/api/memory/${memoryToDelete.memory_id}/archive`, {});
       setDeleteDialogOpen(false);
       setMemoryToDelete(null);
       fetchMemories();
