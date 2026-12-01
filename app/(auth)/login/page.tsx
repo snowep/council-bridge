@@ -31,10 +31,6 @@ const RUNTIME_OPTIONS = [
   { value: 'claude', label: 'Claude Code' },
 ];
 
-const RUNTIME_TO_OWNER_MAP: Record<string, string> = {
-  claude: 'founder',
-};
-
 const getOwnerIdOptions = (type: string, seats: SeatOption[], staff: StaffOption[], divisions: DivisionOption[]) => {
   switch (type) {
     case 'founder': return [{ value: 'founder', label: 'Founder' }];
@@ -88,9 +84,8 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      // Map runtime to owner_type for credential flow
-      const effectiveOwnerType = RUNTIME_TO_OWNER_MAP[runtime] || 'founder';
-      await login(effectiveOwnerType, ownerId, runtime);
+      // Use the selected owner_type - validate it matches available options
+      await login(ownerType, ownerId, runtime);
       clearLoginError();
       router.push('/dashboard');
     } catch (err: any) {
