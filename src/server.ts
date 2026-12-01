@@ -552,7 +552,9 @@ app.use('/api/discussions', discussionRoutes);
 
 // Import and register runtime routes
 import runtimeRoutes from './api/routes/runtime.routes.js';
+import metricsRoutes from './api/routes/metrics.routes.js';
 app.use('/api/runtime', runtimeRoutes);
+app.use('/api/metrics', metricsRoutes);
 
 // MCP endpoint - create new server+transport per request for stateless operation
 // NOTE: OPTIONS preflight must be handled BEFORE auth middleware
