@@ -21,6 +21,8 @@ data/
 .playwright-mcp/
 .secrets/
 .taste-skill/
+# Next.js generated artifacts
+.next/
 # Generated test artifacts (keep source test files tracked)
 tests/**/*.test.ts
 !tests/**/*.test.ts

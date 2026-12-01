@@ -6,6 +6,8 @@ import crypto from 'crypto';
 
 export type AuthMode = 'development' | 'production';
 
+const envMode = process.env.AUTH_MODE as AuthMode || 'development';
+
 export interface AuthConfig {
   mode: AuthMode;
   session_timeout_ms: number;
@@ -17,17 +19,33 @@ export interface AuthConfig {
   session_secret: string;
 }
 
-function generateDevSecret(): string {
-  // Generate a cryptographically secure secret for development
-  // This is process-local and changes on each restart
-  return crypto.randomBytes(32).toString('base64url');
+function getPersistedDevSecret(): string | null {
+  try {
+    const secret = localStorage.getItem('dev_auth_secret');
+    return secret || null;
+  } catch {
+    // localStorage not available (SSR, test env)
+    return null;
+  }
 }
 
-let devSecret: string | null = null;
+function savePersistedDevSecret(secret: string): void {
+  try {
+    localStorage.setItem('dev_auth_secret', secret);
+  } catch {
+    // localStorage not available (SSR, test env) - no-op
+  }
+}
+
+function generateDevSecret(): string {
+  const secret = crypto.randomBytes(32).toString('base64url');
+  savePersistedDevSecret(secret);
+  return secret;
+}
 
 export const DEFAULT_AUTH_CONFIG: AuthConfig = {
-  mode: (process.env.AUTH_MODE as AuthMode) || 'development',
-  session_timeout_ms: 30 * 60 * 1000, // 30 minutes
+  mode: envMode,
+  session_timeout_ms: 30 * 60 * 1000,
   max_sessions: 100,
   require_founder_signature_for: [
     'approve_execution',
@@ -40,7 +58,7 @@ export const DEFAULT_AUTH_CONFIG: AuthConfig = {
   allow_hardcoded_fallback: false,
   local_single_user_mode: process.env.LOCAL_SINGLE_USER_MODE === 'true',
   local_single_user_bind_address: process.env.LOCAL_SINGLE_USER_BIND_ADDRESS || '127.0.0.1',
-  session_secret: process.env.SESSION_SECRET || ''
+  session_secret: ''
 };
 
 export function getAuthConfig(): AuthConfig {
@@ -64,9 +82,11 @@ export function getAuthConfig(): AuthConfig {
     };
   }
 
-  // Development mode: use env secret or generate process-local secret (memoized)
-  if (!devSecret) {
-    devSecret = envSecret || generateDevSecret();
+  // Development mode: use env secret or persist dev secret in localStorage
+  const persistedSecret = getPersistedDevSecret();
+  if (!persistedSecret) {
+    // First call in this session: generate and persist
+    generateDevSecret();
   }
   return {
     ...DEFAULT_AUTH_CONFIG,
@@ -74,7 +94,7 @@ export function getAuthConfig(): AuthConfig {
     allow_hardcoded_fallback: process.env.ALLOW_HARDCODED_FALLBACK === 'true',
     local_single_user_mode: process.env.LOCAL_SINGLE_USER_MODE === 'true',
     local_single_user_bind_address: process.env.LOCAL_SINGLE_USER_BIND_ADDRESS || '127.0.0.1',
-    session_secret: devSecret
+    session_secret: getPersistedDevSecret() || DEFAULT_AUTH_CONFIG.session_secret
   };
 }
 

@@ -1,47 +1,52 @@
 import type { Components } from '@mui/material/styles';
 
 export const components: Components = {
-  MuiButton: {
+  MuiCssBaseline: {
     styleOverrides: {
-      root: {
-        textTransform: 'none',
-        fontWeight: 500,
+      '*': { boxSizing: 'border-box', margin: 0, padding: 0 },
+      html: { fontSize: '14px' },
+      body: {
+        fontFamily: 'var(--font-family, "Geist", "Inter", system-ui, sans-serif)',
+        lineHeight: 1.5,
+        WebkitFontSmoothing: 'antialiased',
+        MozOsxFontSmoothing: 'grayscale',
+        backgroundColor: 'var(--bg-default, #0f1115)',
+        color: 'var(--text-primary, #eef0f5)',
       },
+      '#__next': { minHeight: '100vh' },
     },
   },
-  MuiCard: {
+  MuiTypography: {
+    defaultProps: { variantMapping: { h1: 'h1', h2: 'h2', h3: 'h3', h4: 'h4', h5: 'h5', h6: 'h6', body1: 'p', body2: 'p', caption: 'span', overline: 'span' } },
     styleOverrides: {
-      root: {
-        boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08)',
-        border: '1px solid rgba(0,0,0,0.08)',
-      },
+      root: { fontWeight: 400 },
+      h1: { fontWeight: 500 },
+      h2: { fontWeight: 500 },
+      h3: { fontWeight: 500 },
+      h4: { fontWeight: 500 },
+      h5: { fontWeight: 500 },
+      h6: { fontWeight: 500 },
     },
   },
-  MuiPaper: {
-    styleOverrides: {
-      root: {
-        boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08)',
-      },
-    },
-  },
-  MuiTableCell: {
-    styleOverrides: {
-      head: {
-        fontWeight: 600,
-        backgroundColor: 'rgba(0,0,0,0.04)',
-      },
-    },
-  },
-  MuiTextField: {
-    defaultProps: {
-      variant: 'outlined',
-      size: 'small',
-    },
-  },
-  MuiSelect: {
-    defaultProps: {
-      variant: 'outlined',
-      size: 'small',
-    },
-  },
+    MuiContainer: { styleOverrides: { root: { paddingLeft: 24, paddingRight: 24, '@media (min-width: 1440px)': { maxWidth: 1600 } } } },
+  MuiButtonBase: { styleOverrides: { root: { borderRadius: 8, transition: 'background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), color 120ms cubic-bezier(0.22, 1, 0.36, 1)', '&:focus-visible': { outline: '2px solid', outlineOffset: 2, outlineColor: '#90caf9' } } } },
+  MuiIconButton: { styleOverrides: { root: { borderRadius: 8, padding: 8, '&:hover': { backgroundColor: 'rgba(144,202,249,0.12)' } } } },
+  MuiTooltip: { styleOverrides: { tooltip: { borderRadius: 6, fontSize: '0.75rem', padding: '6px 10px', backgroundColor: '#1f232b', boxShadow: '0 8px 24px rgba(0,0,0,0.24)' }, arrow: { color: '#1f232b' } } },
+  MuiCircularProgress: { styleOverrides: { root: { color: '#90caf9' }, circle: { strokeLinecap: 'round' } } },
+  MuiDivider: { styleOverrides: { root: { borderColor: 'rgba(238,240,245,0.08)', opacity: 1 } } },
+  MuiLink: { styleOverrides: { root: { color: '#90caf9', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } } } },
+  MuiCard: { styleOverrides: { root: { boxShadow: 'none', border: '1px solid rgba(238,240,245,0.08)', borderRadius: 12, backgroundColor: '#161920', '&:hover': { boxShadow: 'none', transform: 'none' } } } },
+  MuiPaper: { styleOverrides: { root: { boxShadow: 'none', backgroundImage: 'none', backgroundColor: '#161920', border: '1px solid rgba(238,240,245,0.08)', borderRadius: 14 } } },
+  MuiTableCell: { styleOverrides: { root: { borderBottom: '1px solid rgba(238,240,245,0.08)', padding: '10px 16px' }, head: { fontWeight: 500, backgroundColor: 'rgba(144,202,249,0.04)', color: '#eef0f5' } } },
+  MuiTableRow: { styleOverrides: { root: { '&:hover': { backgroundColor: 'rgba(144,202,249,0.03)' } } } },
+  MuiTextField: { defaultProps: { variant: 'outlined', size: 'small' }, styleOverrides: { root: { '& .MuiOutlinedInput-root': { borderRadius: 8, '& fieldset': { borderColor: 'rgba(238,240,245,0.12)' }, '&:hover fieldset': { borderColor: '#90caf9' }, '&.Mui-focused fieldset': { borderColor: '#90caf9', borderWidth: 1 } } } } },
+  MuiSelect: { defaultProps: { variant: 'outlined', size: 'small' } },
+  MuiInputBase: { styleOverrides: { root: { fontFamily: 'var(--font-family-mono, "Geist Mono", monospace)', fontSize: '0.875rem' } } },
+  MuiChip: { styleOverrides: { root: { borderRadius: 6, fontWeight: 400, fontSize: '0.75rem', height: 20, '& .MuiChip-label': { padding: '0 8px' } }, icon: { fontSize: 14 } } },
+  MuiAvatar: { styleOverrides: { root: { fontWeight: 500, fontSize: '0.875rem' } } },
+  MuiListItem: { styleOverrides: { root: { padding: '8px 12px', borderRadius: 8, '&:hover': { backgroundColor: 'rgba(144,202,249,0.08)' } } } },
+  MuiListItemIcon: { styleOverrides: { root: { minWidth: 40, color: '#a3a9b8' } } },
+  MuiDrawer: { styleOverrides: { paper: { borderRight: '1px solid rgba(238,240,245,0.08)', backgroundColor: '#0f1115' } } },
+  MuiAppBar: { styleOverrides: { root: { boxShadow: 'none', borderBottom: '1px solid rgba(238,240,245,0.08)', backgroundColor: '#161920' } } },
+  MuiToolbar: { styleOverrides: { root: { minHeight: 56 } } },
 };

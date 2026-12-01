@@ -1,47 +1,61 @@
 import type { PaletteOptions } from '@mui/material/styles';
 
+const COBALT = {
+  main: '#90caf9',
+  light: '#e3f2fd',
+  dark: '#42a5f5',
+  contrastText: '#0d1b2a',
+};
+
+const TEAL = {
+  main: '#4db6ac',
+  light: '#b2dfdb',
+  dark: '#009688',
+  contrastText: '#002121',
+};
+
+const SEMANTIC = {
+  positive: { main: '#4cc38a', light: '#81e6aa', dark: '#2e8b57' },
+  negative: { main: '#e5484d', light: '#ef7a7c', dark: '#b71c1c' },
+  warning: { main: '#ffb300', light: '#ffe082', dark: '#ff8f00' },
+};
+
 export const lightPalette: PaletteOptions = {
   mode: 'light',
-  primary: {
-    main: '#1976d2',
-    light: '#42a5f5',
-    dark: '#1565c0',
-  },
-  secondary: {
-    main: '#9c27b0',
-    light: '#ba68c8',
-    dark: '#7b1fa2',
-  },
+  primary: COBALT,
+  secondary: TEAL,
   background: {
-    default: '#fafafa',
+    default: '#f5f7fa',
     paper: '#ffffff',
   },
   text: {
-    primary: '#1a1a2e',
-    secondary: '#4a4a6a',
+    primary: '#111827',
+    secondary: '#4b5563',
+    disabled: '#9ca3af',
   },
-  divider: 'rgba(0,0,0,0.12)',
+  divider: 'rgba(17,24,39,0.08)',
+  success: SEMANTIC.positive,
+  error: SEMANTIC.negative,
+  warning: SEMANTIC.warning,
+  info: COBALT,
 };
 
 export const darkPalette: PaletteOptions = {
   mode: 'dark',
-  primary: {
-    main: '#90caf9',
-    light: '#e3f2fd',
-    dark: '#42a5f5',
-  },
-  secondary: {
-    main: '#ce93d8',
-    light: '#f3e5f5',
-    dark: '#ab47bc',
-  },
+  primary: COBALT,
+  secondary: TEAL,
   background: {
-    default: '#121212',
-    paper: '#1e1e1e',
+    default: '#0f1115',
+    paper: '#161920',
   },
   text: {
-    primary: '#ffffff',
-    secondary: '#b0b0b0',
+    primary: '#eef0f5',
+    secondary: '#a3a9b8',
+    disabled: '#6b7487',
   },
-  divider: 'rgba(255,255,255,0.12)',
+  divider: 'rgba(238,240,245,0.08)',
+  success: SEMANTIC.positive,
+  error: SEMANTIC.negative,
+  warning: SEMANTIC.warning,
+  info: COBALT,
 };

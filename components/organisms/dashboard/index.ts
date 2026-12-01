@@ -1,4 +1,6 @@
 export { AttentionQueue } from './AttentionQueue';
 export type { AttentionQueueProps, AttentionItem } from './AttentionQueue';
-export { StatCard } from './StatCard';
-export type { StatCardProps, StatData } from './StatCard';
+export { StatTile } from './StatTile';
+export type { StatTileProps, StatTileData } from './StatTile';
+export { ThroughputChart } from './ThroughputChart';
+export type { ThroughputChartProps, DataPoint } from './ThroughputChart';

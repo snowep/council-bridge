@@ -1,18 +1,90 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Box, Typography, Button, Alert, CircularProgress } from '@mui/material';
+import { useEffect, useState, useCallback } from 'react';
+import { Box, Typography, Alert, CircularProgress, IconButton, Tooltip } from '@mui/material';
+import { Refresh as RefreshIcon, Settings as SettingsIcon } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import { DashboardTemplate } from '@/components/templates/dashboard';
-import StatCard, { StatData } from '@/components/organisms/dashboard/StatCard';
-import RefreshIcon from '@mui/icons-material/Refresh';
+import { StatTile, StatTileData } from '@/components/organisms/dashboard/StatTile';
+import { ThroughputChart, DataPoint } from '@/components/organisms/dashboard/ThroughputChart';
+import { Memory as MemoryIcon, People as PeopleIcon, Gavel as GavelIcon, PlayArrow as PlayArrowIcon, TrendingUp as TrendingUpIcon } from '@mui/icons-material';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { authContext, isLoading: authLoading, logout } = useAuth();
-  const [stats, setStats] = useState<StatData[]>([]);
+  const { authContext, isLoading: authLoading } = useAuth();
+  const [statTiles, setStatTiles] = useState<StatTileData[]>([]);
+  const [chartData, setChartData] = useState<DataPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const fetchData = useCallback(async () => {
+    if (!authContext) return;
+    setError(null);
+
+    try {
+      const token = localStorage.getItem('session_token');
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+
+      const [divRes, staffRes, approvalsRes, executionsRes, throughputRes] = await Promise.allSettled([
+        fetch('/api/divisions', { headers }).then(r => r.json()),
+        fetch('/api/staff', { headers }).then(r => r.json()),
+        fetch('/api/approvals/pending-count', { headers }).then(r => r.json()),
+        fetch('/api/executions/pending-count', { headers }).then(r => r.json()),
+        fetch('/api/metrics/throughput', { headers }).then(r => r.json()).catch(() => ({ data: [] })),
+      ]);
+
+      const divisions = divRes.status === 'fulfilled' ? divRes.value.divisions || [] : [];
+      const staff = staffRes.status === 'fulfilled' ? staffRes.value.staff || [] : [];
+      const pendingApprovals = approvalsRes.status === 'fulfilled' ? approvalsRes.value.pending_count || 0 : 0;
+      const pendingExecutions = executionsRes.status === 'fulfilled' ? executionsRes.value.pending_count || 0 : 0;
+      const throughput = throughputRes.status === 'fulfilled' ? throughputRes.value.data || [] : [];
+
+      const activeDivisions = divisions.filter((d: any) => d.head_staff_id).length;
+      const activeAgents = staff.filter((s: any) => s.status === 'active').length;
+      const totalAgents = staff.length;
+
+      setStatTiles([
+        {
+          label: 'Active Agents',
+          value: activeAgents,
+          change: { value: activeAgents - (totalAgents - activeAgents), period: 'vs total' },
+          status: activeAgents === totalAgents && totalAgents > 0 ? 'nominal' : activeAgents > 0 ? 'warning' : 'critical',
+          icon: <PeopleIcon fontSize="medium" />,
+          onClick: () => router.push('/dashboard/activity'),
+        },
+        {
+          label: 'Pending Approvals',
+          value: pendingApprovals,
+          change: { value: pendingApprovals, period: 'awaiting review' },
+          status: pendingApprovals === 0 ? 'nominal' : pendingApprovals <= 5 ? 'warning' : 'critical',
+          icon: <GavelIcon fontSize="medium" />,
+          onClick: () => router.push('/dashboard/approvals'),
+        },
+        {
+          label: 'Execution Queue',
+          value: pendingExecutions,
+          change: { value: pendingExecutions, period: 'queued' },
+          status: pendingExecutions === 0 ? 'nominal' : pendingExecutions <= 10 ? 'warning' : 'critical',
+          icon: <PlayArrowIcon fontSize="medium" />,
+          onClick: () => router.push('/dashboard/executions'),
+        },
+        {
+          label: 'Active Divisions',
+          value: activeDivisions,
+          change: { value: activeDivisions, period: 'of ' + divisions.length },
+          status: activeDivisions === divisions.length && divisions.length > 0 ? 'nominal' : activeDivisions > 0 ? 'warning' : 'critical',
+          icon: <MemoryIcon fontSize="medium" />,
+          onClick: () => router.push('/dashboard/council'),
+        },
+      ]);
+
+      if (throughput.length > 0) {
+        setChartData(throughput);
+      }
+    } catch {
+      setError('Failed to load dashboard data');
+    }
+  }, [authContext, router]);
 
   useEffect(() => {
     if (!authLoading && !authContext) {
@@ -21,58 +93,19 @@ export default function DashboardPage() {
   }, [authLoading, authContext, router]);
 
   useEffect(() => {
-    if (!authContext) return;
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, [fetchData]);
 
-    const fetchStats = async () => {
-      setError(null);
-
-      try {
-        const token = localStorage.getItem('session_token');
-        const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-
-        const [divRes, staffRes, approvalsRes, executionsRes] = await Promise.allSettled([
-          fetch('/api/divisions', { headers }).then(r => r.json()),
-          fetch('/api/staff', { headers }).then(r => r.json()),
-          fetch('/api/approvals/pending-count', { headers }).then(r => r.json()),
-          fetch('/api/executions/pending-count', { headers }).then(r => r.json()),
-        ]);
-
-        const setStatsData = (statId: number, result: typeof divRes, transform: (d: any) => number) => {
-          setStats(prev => {
-            const next = [...prev];
-            if (result.status === 'fulfilled' && result.value) {
-              const val = transform(result.value);
-              next[statId] = { ...next[statId], value: val, loading: false, error: null };
-            } else {
-              next[statId] = { ...next[statId], loading: false, error: 'Failed to load' };
-            }
-            return next;
-          });
-        };
-
-        setStats([
-          { label: 'Active Divisions', value: 0, secondary: 'loading...', icon: '🏢' as any, color: 'primary', loading: true, error: null, onClick: () => {} },
-          { label: 'Staff Agents', value: 0, secondary: 'loading...', icon: '🤖' as any, color: 'secondary', loading: true, error: null, onClick: () => {} },
-          { label: 'Pending Approvals', value: 0, secondary: 'loading...', icon: '⚖️' as any, color: 'warning', loading: true, error: null, onClick: () => {} },
-          { label: 'Execution Requests', value: 0, secondary: 'loading...', icon: '⚡' as any, color: 'info', loading: true, error: null, onClick: () => {} },
-        ]);
-
-        setStatsData(0, divRes, d => (d.divisions || []).filter((div: any) => div.head_staff_id).length);
-        setStatsData(1, staffRes, d => (d.staff || []).filter((s: any) => s.status === 'active').length);
-        setStatsData(2, approvalsRes, d => d.pending_count || 0);
-        setStatsData(3, executionsRes, d => d.pending_count || 0);
-      } catch {
-        setError('Failed to load dashboard data');
-      }
-    };
-
-    fetchStats();
-  }, [authContext]);
+  const handleRefresh = () => {
+    fetchData();
+  };
 
   if (authLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
-        <CircularProgress />
+        <CircularProgress size={32} thickness={3} color="primary" />
       </Box>
     );
   }
@@ -82,35 +115,74 @@ export default function DashboardPage() {
   }
 
   return (
-    <DashboardTemplate sidebar={<Box>Sidebar</Box>}>
-      <Typography variant="h4" sx={{ fontWeight: 600, mb: 3 }}>
-        Organization Dashboard
-      </Typography>
-
+    <DashboardTemplate
+      header={
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            px: 3,
+            py: 1,
+            height: 56,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <TrendingUpIcon sx={{ fontSize: 24, color: '#90caf9' }} />
+            <Typography variant="h6" sx={{ fontWeight: 500, fontSize: '1.125rem' }}>
+              Control Panel
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Tooltip title="Refresh all" arrow>
+              <IconButton onClick={handleRefresh} size="small" aria-label="Refresh dashboard data">
+                <RefreshIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Settings" arrow>
+              <IconButton onClick={() => router.push('/dashboard/settings')} size="small" aria-label="Open settings">
+                <SettingsIcon />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Box>
+      }
+    >
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }} action={
-          <Button size="small" startIcon={<RefreshIcon />} onClick={() => window.location.reload()}>
-            Retry
-          </Button>
-        }>
+        <Alert
+          severity="error"
+          sx={{
+            mb: 3,
+            borderRadius: 8,
+            backgroundColor: 'rgba(229,72,77,0.1)',
+            border: '1px solid',
+            borderColor: 'error.main',
+            color: 'error.main',
+            '& .MuiAlert-action': { color: 'error.main' },
+          }}
+          action={
+            <IconButton size="small" onClick={handleRefresh} aria-label="Retry loading data">
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+          }
+        >
           {error}
         </Alert>
       )}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 3, mb: 4 }}>
-        {stats.map((stat, idx) => (
-          <StatCard key={idx} stat={stat} onRetry={() => window.location.reload()} />
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 3, mb: 4, minWidth: 0 }}>
+        {statTiles.map((stat, idx) => (
+          <StatTile key={idx} stat={stat} onRefresh={handleRefresh} />
         ))}
       </Box>
 
-      <Box sx={{ p: 3 }}>
-        <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Welcome, {authContext.owner_id}</Typography>
-        <Typography variant="body2" color="text.secondary">
-          You are logged in as <strong>{authContext.owner_type}</strong> (Runtime: {authContext.runtime}).
-        </Typography>
-        <Button variant="outlined" onClick={logout} sx={{ mt: 2 }}>
-          Sign Out
-        </Button>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr', gap: 3, minWidth: 0 }}>
+        <ThroughputChart
+          data={chartData}
+          error={error}
+          onRefresh={handleRefresh}
+          height={320}
+        />
       </Box>
     </DashboardTemplate>
   );

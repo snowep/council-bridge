@@ -6,7 +6,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { validateSessionToken, getAuthConfig, getLocalBindAddress as getLocalBindAddressFn, AuthContext } from '../../auth/index.js';
 import { validateRuntimeCredential } from '../../auth/runtime-credentials.js';
-import { databaseInstance } from '../../database.js';
+import { db } from '../../database.js';
 
 // Runtime principal type for MCP authentication - Phase 1 Problem D
 export interface RuntimePrincipal {
@@ -340,8 +340,8 @@ export async function mcpRuntimeAuthMiddleware(
   }
 
   // 3. Validate runtime credential against database
-  const db = databaseInstance;
-  if (!db) {
+  const dbInstance = db;
+  if (!dbInstance) {
     return res.status(503).json({
       error: 'Authentication service unavailable',
       code: 'DB_UNAVAILABLE',
