@@ -35,6 +35,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { MemoryEntry, MemoryCategory, MemoryType } from '@/types/api';
+import { apiGet, apiPost, getErrorMessage } from '@/lib/api-client';
 
 const MemoryPage: React.FC = () => {
   const router = useRouter();
@@ -59,14 +60,12 @@ const MemoryPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const params = new URLSearchParams();
       if (searchValue) params.set('search', searchValue);
-      const response = await fetch(`/api/memory?${params.toString()}`, { headers }).then(r => r.json());
-      setMemories(Array.isArray(response?.memories) ? response.memories : []);
+      const response = await apiGet<{ memories: MemoryEntry[] }>(`/api/memory?${params.toString()}`);
+      setMemories(Array.isArray(response.memories) ? response.memories : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch memories';
+      const message = getErrorMessage(err, 'Failed to fetch memories');
       setError(message);
       console.error('Memory fetch error:', err);
       setMemories([]);
@@ -84,13 +83,11 @@ const MemoryPage: React.FC = () => {
   const fetchMemoryDetails = async (memoryId: string) => {
     if (!authContext) return;
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch(`/api/memory/${memoryId}`, { headers }).then(r => r.json());
+      const response = await apiGet<{ memory: MemoryEntry }>(`/api/memory/${memoryId}`);
       setSelectedMemory(response.memory);
       setViewDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch memory details';
+      const message = getErrorMessage(err, 'Failed to fetch memory details');
       setError(message);
       console.error('Memory details fetch error:', err);
     }
@@ -104,17 +101,12 @@ const MemoryPage: React.FC = () => {
   const confirmDelete = async () => {
     if (!memoryToDelete || !authContext) return;
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      await fetch(`/api/memory/${memoryToDelete.memory_id}`, {
-        method: 'POST',
-        headers,
-      }).then(r => r.json());
+      await apiPost(`/api/memory/${memoryToDelete.memory_id}`, {});
       setDeleteDialogOpen(false);
       setMemoryToDelete(null);
       fetchMemories();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to archive memory';
+      const message = getErrorMessage(err, 'Failed to archive memory');
       setError(message);
       console.error('Memory archive error:', err);
     }

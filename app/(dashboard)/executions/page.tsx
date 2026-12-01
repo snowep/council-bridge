@@ -41,6 +41,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { ExecutionStatus, ExecutionRequest, ExecutionListResponse, ExecutionHistory } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const statusColors: Record<ExecutionStatus, 'success' | 'warning' | 'error' | 'info' | 'default'> = {
   completed: 'success',
@@ -95,12 +96,10 @@ const ExecutionsPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/executions', { headers }).then(r => r.json());
+      const response = await apiGet<{ executions: ExecutionRequest[] }>('/api/executions');
       setExecutions(Array.isArray(response.executions) ? response.executions : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch executions';
+      const message = getErrorMessage(err, 'Failed to fetch executions');
       setError(message);
       console.error('Executions fetch error:', err);
       setExecutions([]);
@@ -118,17 +117,15 @@ const ExecutionsPage: React.FC = () => {
   const fetchExecutionDetail = async (executionId: string) => {
     if (!authContext) return;
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const [detailRes, historyRes] = await Promise.all([
-        fetch(`/api/executions/${executionId}`, { headers }).then(r => r.json()),
-        fetch(`/api/executions/${executionId}/history`, { headers }).then(r => r.json()),
+        apiGet<{ execution: ExecutionRequest }>(`/api/executions/${executionId}`),
+        apiGet<{ history: ExecutionHistory[] }>(`/api/executions/${executionId}/history`),
       ]);
       setSelectedExecution(detailRes.execution);
       setExecutionHistory(Array.isArray(historyRes.history) ? historyRes.history : []);
       setViewDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch execution details';
+      const message = getErrorMessage(err, 'Failed to fetch execution details');
       setError(message);
       console.error('Execution details fetch error:', err);
     }

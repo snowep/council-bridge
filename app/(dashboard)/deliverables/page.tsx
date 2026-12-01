@@ -33,6 +33,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { Deliverable, DeliverableStatus, ReviewerType } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const DeliverablesPage: React.FC = () => {
   const router = useRouter();
@@ -61,12 +62,10 @@ const DeliverablesPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/deliverables', { headers }).then(r => r.json());
-      setDeliverables(Array.isArray(response?.deliverables) ? response.deliverables : []);
+      const response = await apiGet<{ deliverables: Deliverable[] }>('/api/deliverables');
+      setDeliverables(Array.isArray(response.deliverables) ? response.deliverables : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch deliverables';
+      const message = getErrorMessage(err, 'Failed to fetch deliverables');
       setError(message);
       console.error('Deliverables fetch error:', err);
       setDeliverables([]);

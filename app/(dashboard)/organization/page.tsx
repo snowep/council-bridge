@@ -35,6 +35,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { Division, StaffAgent, CouncilSeat } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const OrganizationPage: React.FC = () => {
   const router = useRouter();
@@ -65,18 +66,16 @@ const OrganizationPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const [divisionsRes, staffRes, seatsRes] = await Promise.all([
-        fetch('/api/divisions', { headers }).then(r => r.json()),
-        fetch('/api/staff', { headers }).then(r => r.json()),
-        fetch('/api/council/seats', { headers }).then(r => r.json()),
+        apiGet<{ divisions: Division[] }>('/api/divisions'),
+        apiGet<{ staff: StaffAgent[] }>('/api/staff'),
+        apiGet<{ seats: CouncilSeat[] }>('/api/council/seats'),
       ]);
-      setDivisions(Array.isArray(divisionsRes?.divisions) ? divisionsRes.divisions : []);
-      setStaff(Array.isArray(staffRes?.staff) ? staffRes.staff : []);
-      setSeats(Array.isArray(seatsRes?.seats) ? seatsRes.seats : []);
+      setDivisions(Array.isArray(divisionsRes.divisions) ? divisionsRes.divisions : []);
+      setStaff(Array.isArray(staffRes.staff) ? staffRes.staff : []);
+      setSeats(Array.isArray(seatsRes.seats) ? seatsRes.seats : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch organization data';
+      const message = getErrorMessage(err, 'Failed to fetch organization data');
       setError(message);
       console.error('Organization fetch error:', err);
       setDivisions([]);

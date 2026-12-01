@@ -33,6 +33,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { Task, TaskStatus } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const TasksPage: React.FC = () => {
   const router = useRouter();
@@ -61,12 +62,10 @@ const TasksPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/tasks', { headers }).then(r => r.json());
-      setTasks(Array.isArray(response?.tasks) ? response.tasks : []);
+      const response = await apiGet<{ tasks: Task[] }>('/api/tasks');
+      setTasks(Array.isArray(response.tasks) ? response.tasks : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch tasks';
+      const message = getErrorMessage(err, 'Failed to fetch tasks');
       setError(message);
       console.error('Tasks fetch error:', err);
       setTasks([]);

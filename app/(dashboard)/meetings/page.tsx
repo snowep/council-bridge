@@ -38,6 +38,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { Meeting, MeetingPhase } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const MeetingsPage: React.FC = () => {
   const router = useRouter();
@@ -65,12 +66,10 @@ const MeetingsPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/meetings', { headers }).then(r => r.json());
+      const response = await apiGet<{ meetings: Meeting[] }>('/api/meetings');
       setMeetings(Array.isArray(response.meetings) ? response.meetings : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch meetings';
+      const message = getErrorMessage(err, 'Failed to fetch meetings');
       setError(message);
       console.error('Meetings fetch error:', err);
       setMeetings([]);
@@ -88,17 +87,15 @@ const MeetingsPage: React.FC = () => {
   const fetchMeetingDetails = async (meetingId: string) => {
     if (!authContext) return;
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const [meetingRes, phasesRes] = await Promise.all([
-        fetch(`/api/meetings/${meetingId}`, { headers }).then(r => r.json()),
-        fetch(`/api/meetings/${meetingId}/phases`, { headers }).then(r => r.json()),
+        apiGet<{ meeting: Meeting }>(`/api/meetings/${meetingId}`),
+        apiGet<{ phases: MeetingPhase[] }>(`/api/meetings/${meetingId}/phases`),
       ]);
       setSelectedMeeting(meetingRes.meeting);
       setPhases(Array.isArray(phasesRes.phases) ? phasesRes.phases : []);
       setViewDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch meeting details';
+      const message = getErrorMessage(err, 'Failed to fetch meeting details');
       setError(message);
       console.error('Meeting details fetch error:', err);
     }

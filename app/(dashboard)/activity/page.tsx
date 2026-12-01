@@ -42,6 +42,7 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '@/components/providers/auth-context';
 import type { ActivityItem } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 const ACTIVITY_TYPES: ActivityItem['type'][] = ['task', 'deliverable', 'staff', 'division', 'approval', 'execution', 'message', 'meeting'];
 
@@ -103,8 +104,6 @@ export default function ActivityPage() {
       setError(null);
       if (pageNum === 1) setLoading(true);
 
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const params = new URLSearchParams({
         limit: DEFAULT_PAGE_SIZE.toString(),
         offset: ((pageNum - 1) * DEFAULT_PAGE_SIZE).toString(),
@@ -115,7 +114,7 @@ export default function ActivityPage() {
       if (filters.dateFrom) params.set('date_from', filters.dateFrom);
       if (filters.dateTo) params.set('date_to', filters.dateTo);
 
-      const response = await fetch(`/api/activity?${params.toString()}`, { headers }).then(r => r.json());
+      const response = await apiGet<{ activity: ActivityItem[]; total_count: number }>(`/api/activity?${params.toString()}`);
 
       if (pageNum === 1) {
         setActivity(response.activity);
@@ -125,7 +124,7 @@ export default function ActivityPage() {
 
       setTotalCount(response.total_count || response.activity.length);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load activity');
+      setError(getErrorMessage(err, 'Failed to load activity'));
     } finally {
       setLoading(false);
     }

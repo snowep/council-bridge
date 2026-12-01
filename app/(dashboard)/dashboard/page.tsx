@@ -5,6 +5,7 @@ import { Box, Typography, Alert, CircularProgress, IconButton, Tooltip } from '@
 import { Refresh as RefreshIcon, Settings as SettingsIcon } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/app-providers';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 import { DashboardTemplate } from '@/components/templates/dashboard';
 import { StatTile, StatTileData } from '@/components/organisms/dashboard/StatTile';
 import { ThroughputChart, DataPoint } from '@/components/organisms/dashboard/ThroughputChart';
@@ -22,15 +23,12 @@ export default function DashboardPage() {
     setError(null);
 
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-
       const [divRes, staffRes, approvalsRes, executionsRes, throughputRes] = await Promise.allSettled([
-        fetch('/api/divisions', { headers }).then(r => r.json()),
-        fetch('/api/staff', { headers }).then(r => r.json()),
-        fetch('/api/approvals/pending-count', { headers }).then(r => r.json()),
-        fetch('/api/executions/pending-count', { headers }).then(r => r.json()),
-        fetch('/api/metrics/throughput', { headers }).then(r => r.json()).catch(() => ({ data: [] })),
+        apiGet<{ divisions: any[] }>('/api/divisions'),
+        apiGet<{ staff: any[] }>('/api/staff'),
+        apiGet<{ pending_count: number }>('/api/approvals/pending-count'),
+        apiGet<{ pending_count: number }>('/api/executions/pending-count'),
+        apiGet<{ data: DataPoint[] }>('/api/metrics/throughput').catch(() => ({ data: [] })),
       ]);
 
       const divisions = divRes.status === 'fulfilled' ? divRes.value.divisions || [] : [];
@@ -81,8 +79,8 @@ export default function DashboardPage() {
       if (throughput.length > 0) {
         setChartData(throughput);
       }
-    } catch {
-      setError('Failed to load dashboard data');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to load dashboard data'));
     }
   }, [authContext, router]);
 

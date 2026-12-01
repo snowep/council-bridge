@@ -22,6 +22,7 @@ import {
   Close as CloseIcon,
 } from '@mui/icons-material';
 import { useAuth } from '@/components/providers/auth-context';
+import { apiGet, apiPost, getErrorMessage } from '@/lib/api-client';
 import type { Message as ApiMessage, CouncilSeat, Persona, DiscussionState } from '@/types/api';
 import { transformMessage } from '@/components/features/chat/types';
 import { CouncilMessageBubble } from '@/components/organisms/council/CouncilMessageBubble';
@@ -68,10 +69,8 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
       setFetchError(null);
       if (showLoading) setLoading(true);
 
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch(`/api/messages/${COUNCIL_CONVERSATION_ID}?limit=50&offset=0`, { headers }).then(r => r.json());
-      const apiMessages = Array.isArray(response?.messages) ? response.messages : [];
+      const response = await apiGet<{ messages: any[] }>(`/api/messages/${COUNCIL_CONVERSATION_ID}?limit=50&offset=0`);
+      const apiMessages = Array.isArray(response.messages) ? response.messages : [];
 
       const transformed = apiMessages.map(formatMessage);
       setMessages(transformed);
@@ -81,7 +80,7 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
       }, 100);
     } catch (err: any) {
-      const msg = err?.message || 'Failed to load council messages';
+      const msg = getErrorMessage(err, 'Failed to load council messages');
       setFetchError(msg);
       console.error('Failed to fetch council messages:', err);
       setMessages([]);
@@ -95,9 +94,7 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
     try {
       setDiscussionError(null);
 
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch(`/api/discussions/active`, { headers }).then(r => r.json());
+      const response = await apiGet<{ data: any }>(`/api/discussions/active`);
       const state = response?.data;
 
       if (state) {
@@ -146,13 +143,7 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
     setSendError(null);
 
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const response = await fetch('/api/messages', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ recipient_id: COUNCIL_CONVERSATION_ID, content }),
-      }).then(r => r.json());
+      const response = await apiPost<any>('/api/messages', { recipient_id: COUNCIL_CONVERSATION_ID, content });
 
       const realMessage = formatMessage(response);
       setMessages(prev => [...prev.filter(m => m.message_id !== tempId), realMessage]);
@@ -162,7 +153,7 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
       setMessageSent(true);
     } catch (err: any) {
       setMessages(prev => prev.filter(m => m.message_id !== tempId));
-      const msg = err?.message || 'Failed to send message';
+      const msg = getErrorMessage(err, 'Failed to send message');
       setSendError(msg);
       console.error('Failed to send message:', err);
     } finally {
@@ -172,20 +163,14 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
 
   const createDiscussion = useCallback(async (messageId: string, content: string) => {
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const response = await fetch(`/api/discussions`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ founder_message_id: messageId, founder_message_content: content }),
-      }).then(r => r.json());
+      const response = await apiPost<any>('/api/discussions', { founder_message_id: messageId, founder_message_content: content });
 
       if (response?.data?.discussion_id) {
         // Fetch updated discussion state
         await fetchDiscussionState();
       }
     } catch (err: any) {
-      const msg = err?.message || 'Failed to create discussion';
+      const msg = getErrorMessage(err, 'Failed to create discussion');
       console.error('Failed to create discussion:', err);
       setDiscussionError(msg);
     }
@@ -194,9 +179,7 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
   // Start discussion round when founder sends first message and discussion is pending
   const startDiscussion = useCallback(async (discussionId: string) => {
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      await fetch(`/api/discussions/${discussionId}/start`, { method: 'POST', headers });
+      await apiPost(`/api/discussions/${discussionId}/start`, {});
       await fetchDiscussionState();
     } catch (err: any) {
       console.error('Failed to start discussion:', err);

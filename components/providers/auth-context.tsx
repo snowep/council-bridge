@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import type { AuthContext } from '../../frontend/src/shared/types/api';
+import { apiGet, apiPost, apiDelete } from '@/lib/api-client';
 
 const LOCAL_SINGLE_USER_MODE = process.env.NEXT_PUBLIC_LOCAL_SINGLE_USER_MODE === 'true';
 
@@ -52,13 +53,10 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
       } else {
         const token = getToken();
         if (token) {
-          const response = await fetch('/api/auth/status', {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (response.ok) {
-            const data = await response.json();
+          try {
+            const data = await apiGet<{ session: AuthContext }>('/api/auth/status');
             setAuthContext(data.session);
-          } else {
+          } catch {
             setAuthContext(null);
           }
         } else {
@@ -82,31 +80,19 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
     setLoginError(undefined);
 
     try {
-      const response = await fetch('/api/auth/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ owner_type: ownerType, owner_id: ownerId, runtime }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        setLoginError(errorData.message || `Login failed: ${response.status}`);
-        throw new Error(errorData.message || `Login failed: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await apiPost<{ session_token: string }>('/api/auth/session', { owner_type: ownerType, owner_id: ownerId, runtime });
       setToken(data.session_token);
       await refreshAuth();
     } catch (err: any) {
-      // Do NOT navigate on failed login
-      // Error is captured in state and displayed by the caller
+      const errorData = err?.data || {};
+      setLoginError((errorData as any).message || `Login failed`);
       throw err;
     }
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await fetch('/api/auth/session', { method: 'DELETE' });
+      await apiDelete('/api/auth/session');
     } catch (error) {
       console.error('Logout error:', error);
     } finally {

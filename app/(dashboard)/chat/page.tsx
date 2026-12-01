@@ -22,6 +22,7 @@ import {
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
+import { apiGet, apiPost, getErrorMessage } from '@/lib/api-client';
 import { ConversationListTemplate } from '@/components/templates/chat/ConversationListTemplate';
 import { ConversationList } from '@/components/organisms/chat/ConversationList';
 import { AgentSelectionDialog } from '@/components/organisms/chat/AgentSelectionDialog';
@@ -86,16 +87,14 @@ export default function ChatPage() {
     if (!authContext) return;
     try {
       setFetchError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const params = new URLSearchParams();
       if (search) params.set('search', search);
-      const response = await fetch(`/api/messages/conversations?${params.toString()}`, { headers }).then(r => r.json());
-      const list = Array.isArray(response?.conversations) ? response.conversations : [];
+      const response = await apiGet<{ conversations: Conversation[] }>(`/api/messages/conversations?${params.toString()}`);
+      const list = Array.isArray(response.conversations) ? response.conversations : [];
       setFilteredConversations(list);
       setPollingErrorCount(0);
     } catch (err: any) {
-      const msg = err?.message || 'Failed to fetch conversations';
+      const msg = getErrorMessage(err, 'Failed to fetch conversations');
       setFetchError(msg);
       console.error('Failed to fetch conversations:', err);
       setFilteredConversations([]);
@@ -109,10 +108,8 @@ export default function ChatPage() {
     if (!authContext) return;
     try {
       setFetchError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch(`/api/messages/${conversationId}?limit=50&offset=${offset}`, { headers }).then(r => r.json());
-      const apiMessages = Array.isArray(response?.messages) ? response.messages : [];
+      const response = await apiGet<{ messages: any[] }>(`/api/messages/${conversationId}?limit=50&offset=${offset}`);
+      const apiMessages = Array.isArray(response.messages) ? response.messages : [];
 
       const transformedMessages = apiMessages.map((m: any) => transformMessage(m, currentOwnerId));
 
@@ -125,7 +122,7 @@ export default function ChatPage() {
         setMessages(prev => [...prev, ...transformedMessages]);
       }
     } catch (err: any) {
-      const msg = err?.message || 'Failed to fetch messages';
+      const msg = getErrorMessage(err, 'Failed to fetch messages');
       setFetchError(msg);
       console.error('Failed to fetch messages:', err);
       if (offset === 0) setMessages([]);
@@ -177,13 +174,7 @@ export default function ChatPage() {
     setSendError(null);
 
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const response = await fetch('/api/messages', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ recipient_id: selectedConversation.participant_id, content }),
-      }).then(r => r.json());
+      const response = await apiPost<any>('/api/messages', { recipient_id: selectedConversation.participant_id, content });
       const realMessage = transformMessage(response, currentOwnerId);
       setMessages(prev => prev.map(m => m.message_id === tempId ? realMessage : m));
       setFilteredConversations(prev => prev.map(conv =>
@@ -194,7 +185,7 @@ export default function ChatPage() {
       setPendingFailedMessage(null);
     } catch (err: any) {
       setMessages(prev => prev.filter(m => m.message_id !== tempId));
-      const msg = err?.message || 'Failed to send message';
+      const msg = getErrorMessage(err, 'Failed to send message');
       setSendError(msg);
       setPendingFailedMessage(content);
       console.error('Failed to send message:', err);
@@ -210,13 +201,7 @@ export default function ChatPage() {
 
     setSendError(null);
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const response = await fetch('/api/messages', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ recipient_id: selectedConversation.participant_id, content: pendingFailedMessage }),
-      }).then(r => r.json());
+      const response = await apiPost<any>('/api/messages', { recipient_id: selectedConversation.participant_id, content: pendingFailedMessage });
       const realMessage = transformMessage(response, currentOwnerId);
       setMessages(prev => prev.map(m => m.message_id.startsWith('temp-') ? realMessage : m));
       setFilteredConversations(prev => prev.map(conv =>
@@ -226,7 +211,7 @@ export default function ChatPage() {
       ));
       setPendingFailedMessage(null);
     } catch (err: any) {
-      const msg = err?.message || 'Retry failed';
+      const msg = getErrorMessage(err, 'Retry failed');
       setSendError(msg);
     }
   };

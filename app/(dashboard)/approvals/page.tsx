@@ -37,6 +37,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { ApprovalRequest, ApprovalResponse, ApprovalStatus } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 type ApprovalResponsesResponse = { responses: ApprovalResponse[] };
 
@@ -69,14 +70,12 @@ const ApprovalsPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const params = new URLSearchParams();
       if (searchValue) params.set('search', searchValue);
-      const response = await fetch(`/api/approvals?${params.toString()}`, { headers }).then(r => r.json());
-      setApprovals(Array.isArray(response?.approvals) ? response.approvals : []);
+      const response = await apiGet<{ approvals: ApprovalRequest[] }>(`/api/approvals?${params.toString()}`);
+      setApprovals(Array.isArray(response.approvals) ? response.approvals : []);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch approvals';
+      const message = getErrorMessage(err, 'Failed to fetch approvals');
       setError(message);
       console.error('Approvals fetch error:', err);
       setApprovals([]);
@@ -94,17 +93,15 @@ const ApprovalsPage: React.FC = () => {
   const fetchApprovalDetails = async (approvalId: string) => {
     if (!authContext) return;
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       const [approvalRes, responsesRes] = await Promise.all([
-        fetch(`/api/approvals/${approvalId}`, { headers }).then(r => r.json()),
-        fetch(`/api/approvals/${approvalId}/responses`, { headers }).then(r => r.json()),
+        apiGet<{ approval: ApprovalRequest }>(`/api/approvals/${approvalId}`),
+        apiGet<{ responses: ApprovalResponse[] }>(`/api/approvals/${approvalId}/responses`),
       ]);
       setSelectedApproval(approvalRes.approval);
-      setResponses(Array.isArray(responsesRes?.responses) ? responsesRes.responses : []);
+      setResponses(Array.isArray(responsesRes.responses) ? responsesRes.responses : []);
       setViewDialogOpen(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch approval details';
+      const message = getErrorMessage(err, 'Failed to fetch approval details');
       setError(message);
       console.error('Approval details fetch error:', err);
     }
