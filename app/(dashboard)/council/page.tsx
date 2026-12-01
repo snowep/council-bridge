@@ -27,10 +27,9 @@ import { CouncilChatPanel } from '@/components/organisms/council/CouncilChatPane
 import type { CouncilSeat as CouncilSeatType, Persona, RuntimePersonaAssignment, DiscussionState } from '@/types/api';
 
 // Calculate position on a circle for seats
-const getSeatPosition = (seatId: string, total: number, radius: number, centerX: number, centerY: number) => {
-  // Use seat_id hash to deterministic position, avoiding overlap
-  const hash = parseInt(seatId.replace('seat-', ''), 16) || 0;
-  const baseIndex = hash % total;
+const getSeatPosition = (seatId: number, total: number, radius: number, centerX: number, centerY: number) => {
+  // Use seatId as a deterministic position
+  const baseIndex = seatId % total;
   const angle = (Math.PI * 2 * baseIndex) / total - Math.PI / 2;
   const x = centerX + radius * Math.cos(angle);
   const y = centerY + radius * Math.sin(angle);
