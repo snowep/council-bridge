@@ -99,4 +99,25 @@ router.get('/pending-count', asyncHandler(async (req: Request, res: Response) =>
   res.json({ pending_count: count });
 }));
 
+// GET /api/approvals/:id - Get a single approval request by ID
+router.get('/:id', asyncHandler(async (req: Request, res: Response) => {
+  const ctx = requireAuth(req);
+  const approvalId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const approval = getApprovalRequest(db, ctx, approvalId);
+
+  if (!approval) {
+    return res.status(404).json({ error: 'Approval request not found' });
+  }
+
+  res.json({ approval });
+}));
+
+// GET /api/approvals/:id/responses - Get responses for an approval request
+router.get('/:id/responses', asyncHandler(async (req: Request, res: Response) => {
+  const ctx = requireAuth(req);
+  const approvalId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const responses = listApprovalResponses(db, ctx, approvalId);
+  res.json({ responses });
+}));
+
 export default router;
