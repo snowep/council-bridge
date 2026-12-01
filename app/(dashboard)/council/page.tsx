@@ -25,6 +25,7 @@ import { CouncilViewTemplate } from '@/components/templates/council/CouncilViewT
 import { CouncilSeat } from '@/components/organisms/council/CouncilSeat';
 import { CouncilChatPanel } from '@/components/organisms/council/CouncilChatPanel';
 import type { CouncilSeat as CouncilSeatType, Persona, RuntimePersonaAssignment, DiscussionState } from '@/types/api';
+import { apiGet, getErrorMessage } from '@/lib/api-client';
 
 // Calculate position on a circle for seats
 const getSeatPosition = (seatId: number, total: number, radius: number, centerX: number, centerY: number) => {
@@ -346,12 +347,10 @@ export default function CouncilPage() {
   const fetchSeats = useCallback(async () => {
     setSeats(prev => ({ ...prev, loading: true, error: null }));
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/council/seats', { headers }).then(r => r.json());
+      const response = await apiGet<{ seats: CouncilSeatType[] }>('/api/council/seats');
       setSeats({ data: Array.isArray(response.seats) ? response.seats : [], loading: false, error: null });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch seats';
+      const message = getErrorMessage(err, 'Failed to fetch seats');
       setSeats(prev => ({ ...prev, loading: false, error: message }));
     }
   }, []);
@@ -359,12 +358,10 @@ export default function CouncilPage() {
   const fetchPersonas = useCallback(async () => {
     setPersonas(prev => ({ ...prev, loading: true, error: null }));
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/council/personas', { headers }).then(r => r.json());
+      const response = await apiGet<{ data: Persona[] }>('/api/council/personas');
       setPersonas({ data: Array.isArray(response.data) ? response.data : [], loading: false, error: null });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch personas';
+      const message = getErrorMessage(err, 'Failed to fetch personas');
       setPersonas(prev => ({ ...prev, loading: false, error: message }));
     }
   }, []);
@@ -372,12 +369,10 @@ export default function CouncilPage() {
   const fetchRuntimeAssignments = useCallback(async () => {
     setRuntimeAssignments(prev => ({ ...prev, loading: true, error: null }));
     try {
-      const token = localStorage.getItem('session_token');
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      const response = await fetch('/api/council/runtime-assignments', { headers }).then(r => r.json());
+      const response = await apiGet<{ data: RuntimePersonaAssignment[] }>('/api/council/runtime-assignments');
       setRuntimeAssignments({ data: Array.isArray(response.data) ? response.data : [], loading: false, error: null });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch runtime assignments';
+      const message = getErrorMessage(err, 'Failed to fetch runtime assignments');
       setRuntimeAssignments(prev => ({ ...prev, loading: false, error: message }));
     }
   }, []);
