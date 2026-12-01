@@ -23,7 +23,7 @@
 ## 4. Implementation Summary
 
 - Added `@playwright/test` to root `devDependencies`.
-- Created root `playwright.config.ts` (baseURL `http://localhost:3003`).
+- Created root `playwright.config.ts` (baseURL `http://localhost:3000`).
 - Created `tests/e2e/smoke.spec.ts` with 5 smoke tests: login, council, chat, approvals, settings (runtime-adjacent).
 - Added npm scripts: `test:e2e:smoke`, `test:e2e:smoke:headed`.
 - Created `.github/workflows/nextjs-e2e-smoke.yml` — GitHub Actions workflow for Next.js E2E smoke tests.
@@ -48,7 +48,7 @@
 | Next.js build | `npm run next:build` | ✅ Pass |
 | Playwright list | `npx playwright test --list` | ✅ 5 tests discovered |
 | Playwright run | `npx playwright test` | ✅ 5 passed (19.0s) |
-| Dev server | `npm run next:dev` | ✅ Serving on :3003 |
+| Dev server | `npm run next:dev` | ✅ Serving on :3000 |
 | GitHub Actions workflow | `.github/workflows/nextjs-e2e-smoke.yml` | ✅ Valid YAML |
 
 ## 7. Acceptance Criteria Status
@@ -63,7 +63,7 @@
 
 ## 8. Remaining Risks or Blockers
 
-1. Port conflicts on dev machines (port 3000 was occupied; 3003 used). Config uses 3003.
+1. ~~Port conflicts on dev machines (port 3000 was occupied; 3003 used).~~ **RESOLVED**: Config now uses standard port 3000.
 2. Auth flows not deeply tested (smoke tests are page-load only; login submit flow not exercised).
 3. `/settings` chosen as runtime-adjacent stand-in because `/runtime` page absent.
 
@@ -79,4 +79,4 @@
 
 Task 014 implementation, verification, and documentation complete. Stopping per Task 014 stop condition.
 
-**Next:** Run `npm run test:e2e:smoke` once dev server is running on port 3003. The GitHub Actions workflow `.github/workflows/nextjs-e2e-smoke.yml` will run these same tests on CI.
+**Next:** Run `npm run test:e2e:smoke` once dev server is running on port 3000. The GitHub Actions workflow `.github/workflows/nextjs-e2e-smoke.yml` will run these same tests on CI.

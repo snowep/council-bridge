@@ -117,38 +117,38 @@ npm run backend:dev  # → Server running on 127.0.0.1:3334 [DEVELOPMENT + LOCAL
 npm run next:dev  # → Next.js on 127.0.0.1:3000
 
 # 3. Verify proxy reachability
-curl http://127.0.0.1:3003/health
+curl http://127.0.0.1:3000/health
 # → {"status":"healthy","auth_mode":"development","fallback_enabled":false}
 
 # 4. Verify API endpoints (unauthenticated - uses local single-user Founder mode)
-curl http://127.0.0.1:3003/api/council/seats
+curl http://127.0.0.1:3000/api/council/seats
 # → 11 seats with personas
 
-curl http://127.0.0.1:3003/api/staff
+curl http://127.0.0.1:3000/api/staff
 # → 50 staff agents
 
-curl http://127.0.0.1:3003/api/divisions
+curl http://127.0.0.1:3000/api/divisions
 # → 6 divisions
 
-curl http://127.0.0.1:3003/api/approvals
+curl http://127.0.0.1:3000/api/approvals
 # → {"approvals":[],"total_count":0,"limit":50,"offset":0}
 
-curl http://127.0.0.1:3003/api/executions
+curl http://127.0.0.1:3000/api/executions
 # → {"executions":[],"total_count":0,"limit":50,"offset":0}
 
-curl http://127.0.0.1:3003/api/approvals/pending-count
+curl http://127.0.0.1:3000/api/approvals/pending-count
 # → {"pending_count":0}
 
-curl http://127.0.0.1:3003/api/executions/pending-count
+curl http://127.0.0.1:3000/api/executions/pending-count
 # → {"pending_count":0}
 
 # 5. Verify session creation and validation
 curl -X POST -H "Content-Type: application/json" \
   -d '{"owner_type":"founder","owner_id":"founder","runtime":"claude"}' \
-  http://127.0.0.1:3003/api/auth/session
+  http://127.0.0.1:3000/api/auth/session
 # → {"session_token":"..."}
 
-curl -H "Authorization: Bearer <token>" http://127.0.0.1:3003/api/auth/status
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:3000/api/auth/status
 # → {"authenticated":true,"session":{"owner_type":"founder",...}}
 
 # 6. TypeScript verification

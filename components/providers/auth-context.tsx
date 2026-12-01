@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import type { AuthContext } from '@/types/api';
 import { apiGet, apiPost, apiDelete } from '@/lib/api-client';
 
@@ -28,6 +29,8 @@ const localFounderContext: AuthContext = {
 };
 
 export function AppAuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [authContext, setAuthContext] = useState<AuthContext | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loginError, setLoginError] = useState<string | undefined>(undefined);
@@ -74,6 +77,19 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }
   }, []);
+
+  // Redirect root path after auth check (fixes C-02: cookie vs localStorage mismatch)
+  useEffect(() => {
+    if (!isLoading) {
+      if (pathname === '/') {
+        if (authContext) {
+          router.replace('/dashboard');
+        } else {
+          router.replace('/login');
+        }
+      }
+    }
+  }, [isLoading, authContext, pathname, router]);
 
   const login = useCallback(async (ownerType: string, ownerId: string, runtime: string) => {
     // Clear any previous error
