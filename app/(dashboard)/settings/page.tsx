@@ -35,9 +35,11 @@ const SettingsPage: React.FC = () => {
 
   const handleRefresh = () => { setError(null); };
 
-  const saveSettings = () => {
+  const saveSettings = (modeToSave?: 'light' | 'dark') => {
     try {
-      localStorage.setItem('settings-light-mode', themeMode);
+      // Use provided mode or current themeMode
+      const effectiveMode = modeToSave ?? themeMode;
+      localStorage.setItem('settings-light-mode', effectiveMode);
       localStorage.setItem('settings-notifications', String(notificationsEnabled));
       localStorage.setItem('settings-session-timeout', String(sessionTimeout));
       setShowSavedToast(true);
@@ -50,8 +52,10 @@ const SettingsPage: React.FC = () => {
   useEffect(() => {
     if (!authLoading && authContext) {
       try {
-        const savedLightMode = localStorage.getItem('settings-light-mode');
-        if (savedLightMode !== null) setMode(savedLightMode === 'true' ? 'light' : 'dark');
+        const savedTheme = localStorage.getItem('settings-light-mode');
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          setMode(savedTheme);
+        }
         const savedNotifications = localStorage.getItem('settings-notifications');
         if (savedNotifications !== null) setNotificationsEnabled(savedNotifications === 'true');
         const savedTimeout = localStorage.getItem('settings-session-timeout');
@@ -71,7 +75,7 @@ const SettingsPage: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h5" sx={{ fontWeight: 700 }}>Settings</Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
-          <Tooltip title="Save"><IconButton onClick={saveSettings} aria-label="Save"><SaveOutlined /></IconButton></Tooltip>
+          <Tooltip title="Save"><IconButton onClick={() => saveSettings()} aria-label="Save"><SaveOutlined /></IconButton></Tooltip>
           <Tooltip title="Refresh"><IconButton onClick={handleRefresh} aria-label="Refresh"><RefreshOutlined /></IconButton></Tooltip>
         </Box>
       </Box>
@@ -90,7 +94,11 @@ const SettingsPage: React.FC = () => {
               color={themeMode === 'dark' ? 'primary' : 'secondary'}
               variant="outlined"
               sx={{ cursor: 'pointer' }}
-              onClick={() => { setMode(themeMode === 'dark' ? 'light' : 'dark'); saveSettings(); }}
+              onClick={() => {
+                const newMode = themeMode === 'dark' ? 'light' : 'dark';
+                setMode(newMode);
+                saveSettings(newMode);
+              }}
             />
           </Tooltip>
         </CardContent>
