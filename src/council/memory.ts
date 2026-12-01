@@ -6,7 +6,6 @@ import {
   MemoryEntry,
   MemoryVersion,
   MemoryLink,
-  MemoryAccess,
   CrossDivisionShare,
   MemoryCategory,
   MemoryLinkType,
@@ -144,7 +143,7 @@ export function getMemoryVersions(
   db: DatabaseInstance,
   memoryId: string
 ): MemoryVersion[] {
-  const result = db.query('SELECT * FROM memory_versions WHERE memory_id = ? ORDER BY version_num', [memoryId]);
+  const result = db.query('SELECT * FROM memory_versions WHERE version_id = ? ORDER BY version_num', [memoryId]);
   return result as MemoryVersion[];
 }
 
@@ -234,7 +233,6 @@ export function createCrossDivisionShare(
     input.status ?? 'pending',
     input.justification ?? null,
     input.priority ?? null,
-    input.deadline ?? null,
     null, null, null, null
   ]);
 
@@ -379,10 +377,27 @@ function taskBelongsToOwner(db: DatabaseInstance, taskId: string, ownerType: str
 export function listActivity(
   db: DatabaseInstance,
   ctx: { owner_type: string; owner_id: string },
-  options: { limit: number; offset: number }
+  options: { limit: number; offset: number; types?: string[]; search?: string; date_from?: string; date_to?: string }
 ): PaginatedResult<ActivityItem> {
   const items: ActivityItem[] = [];
   const isFounder = ctx.owner_type === 'founder';
+
+  // Build date filter SQL fragment
+  const dateFilter = options.date_from || options.date_to
+    ? ` AND created_at >= '${options.date_from}' AND created_at <= '${options.date_to}'`
+    : '';
+
+  // Build type filter SQL fragment
+  const typeFilter = options.types && options.types.length > 0
+    ? ` AND type IN (${options.types.map(() => '?').join(',')})`
+    : '';
+
+  // Build search filter SQL fragment
+  const searchFilter = options.search
+    ? ` AND (title LIKE ? OR content LIKE ?)`
+    : '';
+
+  const searchParam = options.search ? `%${options.search}%` : undefined;
 
   // 1. Task audit entries (recent task changes) - FILTERED BY CURRENT ASSIGNMENT
   // Founder sees all, others only see tasks currently assigned to them (or their division's staff)
@@ -391,8 +406,9 @@ export function listActivity(
     taskAudit = db.query(`
       SELECT audit_id, task_id, mutation_type, details, actor_type, actor_id, runtime, created_at
       FROM task_audit
+      WHERE 1=1 ${dateFilter} ${typeFilter} ${searchFilter}
       ORDER BY created_at DESC
-    `, []);
+    `, [...(options.types ? options.types.map(t => t as any) : []), searchParam, searchParam]);
   } else if (ctx.owner_type === 'division') {
     // Division: see tasks assigned to their division OR to staff in their division
     taskAudit = db.query(`
@@ -400,8 +416,8 @@ export function listActivity(
       FROM task_audit ta
       JOIN tasks t ON ta.task_id = t.task_id
       WHERE t.assigned_to_type = ? AND t.assigned_to_id = ?
-    `, [ctx.owner_type, ctx.owner_id]);
-
+      WHERE 1=1 ${dateFilter} ${typeFilter} ${searchFilter}
+    `, [ctx.owner_type, ctx.owner_id, ...(options.types || [] as any[]), searchParam, searchParam]);
     // Also include task audit for staff in their division
     const divisionStaffTasks = db.query(`
       SELECT ta.audit_id, ta.task_id, ta.mutation_type, ta.details, ta.actor_type, ta.actor_id, ta.runtime, ta.created_at
@@ -409,8 +425,8 @@ export function listActivity(
       JOIN tasks t ON ta.task_id = t.task_id
       JOIN division_members dm ON t.assigned_to_id = dm.staff_id
       WHERE t.assigned_to_type = 'staff' AND dm.division_id = ?
-    `, [ctx.owner_id]);
-
+      WHERE 1=1 ${dateFilter} ${typeFilter} ${searchFilter}
+    `, [ctx.owner_id, ...(options.types || [] as any[]), searchParam, searchParam]);
     // Combine and deduplicate
     const seenTasks = new Set<string>();
     taskAudit = [...taskAudit, ...divisionStaffTasks].filter(audit => {
@@ -425,8 +441,8 @@ export function listActivity(
       FROM task_audit ta
       JOIN tasks t ON ta.task_id = t.task_id
       WHERE t.assigned_to_type = ? AND t.assigned_to_id = ?
-      ORDER BY ta.created_at DESC
-    `, [ctx.owner_type, ctx.owner_id]);
+      WHERE 1=1 ${dateFilter} ${typeFilter} ${searchFilter}
+    `, [ctx.owner_type, ctx.owner_id, ...(options.types || [] as any[]), searchParam, searchParam]);
   }
 
   for (const audit of taskAudit) {
@@ -446,7 +462,7 @@ export function listActivity(
   }
 
   // 2. Memory entries (recent task/deliverable history) - FILTERED BY AUTHORIZATION
-  // Memory visibility follows checkMemoryAccess logic from operations.ts
+  // Founder: all memories; Staff/Division: only their own (plus shared access)
   // Founder: all memories; Staff/Division: only their own (plus shared access)
   if (isFounder) {
     var memories = db.query(`

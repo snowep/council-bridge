@@ -9,8 +9,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <AppRouterCacheProvider>
       <AppAuthProvider>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+        </ThemeProvider>
       </AppAuthProvider>
     </AppRouterCacheProvider>
   );
 }
+
+export { AppAuthProvider } from './auth-context';
+export { useAuth } from './auth-context';

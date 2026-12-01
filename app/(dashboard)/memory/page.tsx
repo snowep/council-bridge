@@ -107,16 +107,16 @@ const MemoryPage: React.FC = () => {
       const token = localStorage.getItem('session_token');
       const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
       await fetch(`/api/memory/${memoryToDelete.memory_id}`, {
-        method: 'DELETE',
+        method: 'POST',
         headers,
       }).then(r => r.json());
       setDeleteDialogOpen(false);
       setMemoryToDelete(null);
       fetchMemories();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete memory';
+      const message = err instanceof Error ? err.message : 'Failed to archive memory';
       setError(message);
-      console.error('Memory delete error:', err);
+      console.error('Memory archive error:', err);
     }
   };
 

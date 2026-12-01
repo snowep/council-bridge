@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import type { AuthContext } from '../../frontend/src/shared/types/api';
 
@@ -8,9 +6,11 @@ const LOCAL_SINGLE_USER_MODE = process.env.NEXT_PUBLIC_LOCAL_SINGLE_USER_MODE ==
 export interface AppAuthContextValue {
   authContext: AuthContext | null;
   isLoading: boolean;
-  login: (ownerType: string, ownerId: string, runtime: 'claude' | 'hermes') => Promise<void>;
+  login: (ownerType: string, ownerId: string, runtime: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshAuth: () => Promise<void>;
+  loginError?: string;
+  clearLoginError: () => void;
 }
 
 const AppAuthContext = createContext<AppAuthContextValue | null>(null);
@@ -29,6 +29,7 @@ const localFounderContext: AuthContext = {
 export function AppAuthProvider({ children }: { children: ReactNode }) {
   const [authContext, setAuthContext] = useState<AuthContext | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loginError, setLoginError] = useState<string | undefined>(undefined);
 
   const getToken = () => {
     if (typeof window === 'undefined') return null;
@@ -76,19 +77,32 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = useCallback(async (ownerType: string, ownerId: string, runtime: 'claude' | 'hermes') => {
-    const response = await fetch('/api/auth/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ owner_type: ownerType, owner_id: ownerId, runtime }),
-    });
+  const login = useCallback(async (ownerType: string, ownerId: string, runtime: string) => {
+    // Clear any previous error
+    setLoginError(undefined);
 
-    if (response.ok) {
+    try {
+      const response = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner_type: ownerType, owner_id: ownerId, runtime }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        setLoginError(errorData.message || `Login failed: ${response.status}`);
+        throw new Error(errorData.message || `Login failed: ${response.status}`);
+      }
+
       const data = await response.json();
       setToken(data.session_token);
       await refreshAuth();
+    } catch (err: any) {
+      // Do NOT navigate on failed login
+      // Error is captured in state and displayed by the caller
+      throw err;
     }
-  }, [refreshAuth]);
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -106,7 +120,7 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
   }, [refreshAuth]);
 
   return (
-    <AppAuthContext.Provider value={{ authContext, isLoading, login, logout, refreshAuth }}>
+    <AppAuthContext.Provider value={{ authContext, isLoading, login, logout, refreshAuth, loginError, clearLoginError: () => setLoginError(undefined) }}>
       {children}
     </AppAuthContext.Provider>
   );

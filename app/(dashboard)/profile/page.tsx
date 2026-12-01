@@ -15,20 +15,17 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Divider,
 } from '@mui/material';
 import {
   RefreshOutlined,
-  EditOutlined,
   LogoutOutlined,
-  SecurityOutlined,
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 
 const ProfilePage: React.FC = () => {
   const router = useRouter();
-  const { authContext, isLoading: authLoading } = useAuth();
+  const { authContext, isLoading: authLoading, logout } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
@@ -43,8 +40,8 @@ const ProfilePage: React.FC = () => {
     setError(null);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('session_token');
+  const handleLogout = async () => {
+    await logout();
     router.push('/login');
   };
 
@@ -84,7 +81,7 @@ const ProfilePage: React.FC = () => {
       <Card sx={{ mb: 3 }}>
         <CardContent>
           <Typography variant="h6" gutterBottom>Account Information</Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Box>
               <Typography variant="caption" color="text.secondary">Owner Type</Typography>
               <Chip label={authContext.owner_type} size="small" variant="outlined" />
@@ -145,37 +142,6 @@ const ProfilePage: React.FC = () => {
       </Card>
 
       <Card sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography variant="h6" gutterBottom>Quick Actions</Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <Typography variant="body2" color="text.secondary">Session Token</Typography>
-              <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'text.secondary' }}>
-                {localStorage.getItem('session_token')?.substring(0, 20)}...
-              </Typography>
-            </Box>
-            <Divider />
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              <Button
-                variant="outlined"
-                startIcon={<SecurityOutlined />}
-                onClick={() => {/* TODO: navigate to security page */}}
-              >
-                Security Settings
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<EditOutlined />}
-                onClick={() => {/* TODO: navigate to edit profile */}}
-              >
-                Edit Profile
-              </Button>
-            </Box>
-          </Box>
-        </CardContent>
-      </Card>
-
-      <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>Session Actions</Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>

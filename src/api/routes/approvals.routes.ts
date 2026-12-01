@@ -4,7 +4,7 @@
 // Implements: GET /api/approvals, GET /api/approvals/pending-count
 
 import { Router, Request, Response } from 'express';
-import { listApprovalRequests } from '../../council/operations.js';
+import { listApprovalRequests, getApprovalRequest, listApprovalResponses } from '../../council/operations.js';
 import { getDatabase } from '../../database.js';
 import { authMiddleware, getAuthContext, requireAuth } from '../middleware/authentication.js';
 import { asyncHandler } from '../middleware/error-handler.js';
@@ -19,7 +19,7 @@ router.use(authMiddleware);
 // GET /api/approvals - List approval requests (fixed: allows non-Founder to see own)
 router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const ctx = requireAuth(req);
-  const { limit, offset, status, requested_by_type, requested_by_id } = ListApprovalsSchema.parse(req.query);
+  const { limit, offset, status, requested_by_type, requested_by_id, search } = ListApprovalsSchema.parse(req.query);
 
   // Authorization: Founder sees all, others see only their own requests
   const effectiveRequestedByType = ctx.owner_type === 'founder' ? (requested_by_type as any) : ctx.owner_type;
@@ -31,6 +31,7 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
     status: status as any,
     requested_by_type: effectiveRequestedByType,
     requested_by_id: effectiveRequestedById,
+    search,
   });
 
   // Calculate total count by querying without limit/offset

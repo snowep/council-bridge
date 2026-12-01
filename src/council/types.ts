@@ -106,6 +106,18 @@ export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema> & {
   updated_at: string;
 };
 
+export const ApprovalResponseSchema = z.object({
+  response_id: z.string().min(1).max(255),
+  approval_request_id: z.string().min(1).max(255),
+  responder_type: z.enum(['staff', 'division', 'founder']),
+  responder_id: z.string().min(1).max(255),
+  decision: z.enum(['approve', 'reject']),
+  rationale: z.string().optional(),
+  created_at: z.string(),
+});
+
+export type ApprovalResponse = z.infer<typeof ApprovalResponseSchema>;
+
 export const ExecutionHistorySchema = z.object({
   history_id: z.string().min(1).max(255),
   execution_id: z.string().min(1).max(255),
@@ -173,6 +185,7 @@ export const ListApprovalRequestsInputSchema = z.object({
   status: ApprovalStatusSchema.optional(),
   requested_by_type: z.enum(['staff', 'division', 'founder']).optional(),
   requested_by_id: z.string().optional(),
+  search: z.string().optional(),
   limit: z.number().int().positive().max(100).default(50),
   offset: z.number().int().nonnegative().default(0),
 });

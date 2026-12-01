@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Box, Typography, Alert, CircularProgress, IconButton, Tooltip } from '@mui/material';
 import { Refresh as RefreshIcon, Settings as SettingsIcon } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/components/providers/auth-context';
+import { useAuth } from '@/components/providers/app-providers';
 import { DashboardTemplate } from '@/components/templates/dashboard';
 import { StatTile, StatTileData } from '@/components/organisms/dashboard/StatTile';
 import { ThroughputChart, DataPoint } from '@/components/organisms/dashboard/ThroughputChart';

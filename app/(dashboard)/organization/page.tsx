@@ -74,7 +74,7 @@ const OrganizationPage: React.FC = () => {
       ]);
       setDivisions(Array.isArray(divisionsRes?.divisions) ? divisionsRes.divisions : []);
       setStaff(Array.isArray(staffRes?.staff) ? staffRes.staff : []);
-      setSeats(Array.isArray(seatsRes?.data) ? seatsRes.data : []);
+      setSeats(Array.isArray(seatsRes?.seats) ? seatsRes.seats : []);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch organization data';
       setError(message);

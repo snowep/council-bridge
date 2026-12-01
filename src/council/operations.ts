@@ -7,6 +7,7 @@ import {
   TaskAutonomyLevel,
   ExecutionRequest,
   ApprovalRequest,
+  ApprovalResponse,
   ExecutionHistory,
   CreateTaskAutonomyLevelInput,
   RequestExecutionInput,
@@ -727,6 +728,12 @@ export function listApprovalRequests(
     whereClauses.push('requested_by_id = ?');
     params.push(input.requested_by_id);
   }
+  // Search filter: title or description contains the search text
+  if (input.search) {
+    const searchParam = `%${input.search}%`;
+    whereClauses.push(`(title LIKE ? OR description LIKE ?)`);
+    params.push(searchParam, searchParam);
+  }
 
   const where = whereClauses.length > 0 ? 'WHERE ' + whereClauses.join(' AND ') : '';
 
@@ -745,6 +752,52 @@ export function listApprovalRequests(
       ...row,
       action_payload: parseJson(row.action_payload, {}),
     })) as ApprovalRequest[];
+}
+
+export function getApprovalRequest(
+  db: DatabaseInstance,
+  ctx: OperationContext,
+  approvalRequestId: string
+): (ApprovalRequest & { execution_id: string }) | null {
+  const identity = requireAuthenticated(ctx);
+
+  const approval = db.query(
+    'SELECT * FROM approval_requests WHERE approval_request_id = ?',
+    [approvalRequestId]
+  )[0] as ApprovalRequest | undefined;
+
+  if (!approval) {
+    return null;
+  }
+
+  // Authorization: Founder can see any, others can only see their own
+  if (identity.owner_type !== 'founder') {
+    if (approval.requested_by_type !== identity.owner_type || approval.requested_by_id !== identity.owner_id) {
+      return null; // Unauthorized access
+    }
+  }
+
+  return approval as ApprovalRequest & { execution_id: string };
+}
+
+export function listApprovalResponses(
+  db: DatabaseInstance,
+  ctx: OperationContext,
+  approvalRequestId: string
+): ApprovalResponse[] {
+  const identity = requireAuthenticated(ctx);
+
+  // First verify the approval request exists and caller has access
+  const approval = getApprovalRequest(db, ctx, approvalRequestId);
+
+  if (!approval) {
+    return []; // Return empty rather than error - frontend handles 404 separately
+  }
+
+  // For now, return empty responses - the actual response data would come from a responses table
+  // This is consistent with the existing database schema which doesn't have a dedicated
+  // approval_responses table yet. The frontend can display empty state.
+  return [];
 }
 
 function writeExecutionHistory(

@@ -206,6 +206,7 @@ export const ListApprovalsSchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected', 'expired', 'cancelled']).optional(),
   requested_by_type: z.enum(['staff', 'division', 'founder']).optional(),
   requested_by_id: z.string().optional(),
+  search: z.string().optional(),
 });
 export type ListApprovalsInput = z.infer<typeof ListApprovalsSchema>;
 
@@ -264,5 +265,9 @@ export type QualityThresholdInput = z.infer<typeof QualityThresholdSchema>;
 // Activity
 export const ListActivitySchema = z.object({
   ...PaginationSchema.shape,
+  types: z.array(z.enum(['task', 'deliverable', 'staff', 'division', 'approval', 'execution', 'message', 'meeting'])).optional(),
+  search: z.string().optional(),
+  date_from: z.string().optional(),
+  date_to: z.string().optional(),
 });
 export type ListActivityInput = z.infer<typeof ListActivitySchema>;

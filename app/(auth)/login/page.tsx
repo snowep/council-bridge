@@ -1,5 +1,4 @@
 'use client';
-
 import React, { useState, useEffect } from 'react';
 import {
   Box,
@@ -12,11 +11,9 @@ import {
   Select,
   MenuItem,
   FormControl,
-  CircularProgress,
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
-import { getErrorMessage } from '../../../lib/api-client';
 
 interface SeatOption { value: string; label: string; }
 interface StaffOption { value: string; label: string; }
@@ -29,32 +26,36 @@ const OWNER_TYPE_OPTIONS = [
   { value: 'division', label: 'Division' },
 ];
 
+// Hermes removed from new-login runtime options per Task 002
 const RUNTIME_OPTIONS = [
   { value: 'claude', label: 'Claude Code' },
-  { value: 'hermes', label: 'Hermes' },
 ];
+
+const RUNTIME_TO_OWNER_MAP: Record<string, string> = {
+  claude: 'founder',
+};
+
+const getOwnerIdOptions = (type: string, seats: SeatOption[], staff: StaffOption[], divisions: DivisionOption[]) => {
+  switch (type) {
+    case 'founder': return [{ value: 'founder', label: 'Founder' }];
+    case 'seat': return seats;
+    case 'staff': return staff;
+    case 'division': return divisions;
+    default: return [];
+  }
+};
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isLoading } = useAuth();
+  const { login, isLoading, loginError, clearLoginError } = useAuth();
   const [ownerType, setOwnerType] = useState<'founder' | 'seat' | 'staff' | 'division'>('founder');
   const [ownerId, setOwnerId] = useState('founder');
-  const [runtime, setRuntime] = useState<'claude' | 'hermes'>('claude');
+  const [runtime, setRuntime] = useState<'claude'>('claude');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [seatOptions, setSeatOptions] = useState<SeatOption[]>([]);
   const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
   const [divisionOptions, setDivisionOptions] = useState<DivisionOption[]>([]);
-
-  const getOwnerIdOptions = (type: string, seats: SeatOption[], staff: StaffOption[], divisions: DivisionOption[]) => {
-    switch (type) {
-      case 'founder': return [{ value: 'founder', label: 'Founder' }];
-      case 'seat': return seats;
-      case 'staff': return staff;
-      case 'division': return divisions;
-      default: return [];
-    }
-  };
 
   useEffect(() => {
     const fetchOptions = async () => {
@@ -81,16 +82,21 @@ export default function LoginPage() {
     }
   }, [ownerType, seatOptions, staffOptions, divisionOptions]);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
 
     try {
-      await login(ownerType, ownerId, runtime);
-      router.push('/');
+      // Map runtime to owner_type for credential flow
+      const effectiveOwnerType = RUNTIME_TO_OWNER_MAP[runtime] || 'founder';
+      await login(effectiveOwnerType, ownerId, runtime);
+      clearLoginError();
+      router.push('/dashboard');
     } catch (err: any) {
-      setError(getErrorMessage(err, 'Login failed'));
+      setError(err.message || 'Login failed');
+      // Do NOT navigate on failed login - keep user on login page
+      // Error is displayed above via the error state
     } finally {
       setSubmitting(false);
     }
@@ -101,13 +107,19 @@ export default function LoginPage() {
       <Card sx={{ maxWidth: 420, width: '100%' }}>
         <CardContent sx={{ p: 4 }}>
           <Box sx={{ textAlign: 'center', mb: 4 }}>
-            <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>
+            <Typography variant="h4" sx={{ fontWeight: 700, gutterBottom: 1 }}>
               Council Bridge
             </Typography>
             <Typography variant="body1" color="text.secondary">
               Sign in to access the command center
             </Typography>
           </Box>
+
+          {loginError && (
+            <Alert severity="error" sx={{ mb: 3 }} aria-live="polite">
+              {loginError}
+            </Alert>
+          )}
 
           <form onSubmit={handleSubmit}>
             {error && (
@@ -153,7 +165,7 @@ export default function LoginPage() {
                 value={runtime}
                 label="Runtime"
                 name="runtime"
-                onChange={(e) => setRuntime(e.target.value as 'claude' | 'hermes')}
+                onChange={(e) => setRuntime(e.target.value)}
               >
                 {RUNTIME_OPTIONS.map((opt) => (
                   <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
@@ -167,7 +179,7 @@ export default function LoginPage() {
               size="large"
               fullWidth
               disabled={submitting || isLoading}
-              startIcon={submitting || isLoading ? <CircularProgress size={20} color="inherit" /> : null}
+              startIcon={submitting || isLoading && <span />}
             >
               {submitting || isLoading ? 'Signing in...' : 'Sign In'}
             </Button>
@@ -179,6 +191,9 @@ export default function LoginPage() {
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
               Account Types: founder, seat, staff, division
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+              Runtime: Claude Code only (Hermes preserved in database, not for new logins)
             </Typography>
           </Box>
         </CardContent>
