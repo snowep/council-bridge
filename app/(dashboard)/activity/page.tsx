@@ -41,6 +41,7 @@ import {
   FilterListOutlined,
 } from '@mui/icons-material';
 import { useAuth } from '@/components/providers/auth-context';
+import { useRouter } from 'next/navigation';
 import type { ActivityItem } from '@/types/api';
 import { apiGet, getErrorMessage } from '@/lib/api-client';
 
@@ -87,6 +88,8 @@ interface FilterState {
 }
 
 export default function ActivityPage() {
+  const router = useRouter();
+  const { authContext, isLoading: authLoading } = useAuth();
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,8 +97,26 @@ export default function ActivityPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [filters, setFilters] = useState<FilterState>({ types: [], search: '', dateFrom: '', dateTo: '' });
   const [filterOpen, setFilterOpen] = useState(false);
-  const { authContext } = useAuth();
   const isFounder = authContext?.owner_type === 'founder';
+
+  // Redirect unauthenticated users to login
+  useEffect(() => {
+    if (!authLoading && !authContext) {
+      router.push('/login');
+    }
+  }, [authLoading, authContext, router]);
+
+  if (authLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
+        <Skeleton variant="text" />
+      </Box>
+    );
+  }
+
+  if (!authContext) {
+    return null;
+  }
 
   const totalPages = Math.max(1, Math.ceil(totalCount / DEFAULT_PAGE_SIZE));
 
