@@ -17,20 +17,13 @@ import {
   ListApprovalRequestsInput,
   GetExecutionHistoryInput,
   isAutonomyLevel,
-  isExecutionStatus,
   MemoryOwnerType,
   MemoryEntry,
-  CrossDivisionShare,
   Division,
   DivisionMember,
   StaffAgent,
-  Task,
-  Deliverable,
-  Meeting,
-  MemoryCategory,
-  MemoryLinkType
+  Task
 } from './types.js';
-import { z } from 'zod';
 
 export interface OperationContext {
   owner_type: MemoryOwnerType;
@@ -785,8 +778,6 @@ export function listApprovalResponses(
   ctx: OperationContext,
   approvalRequestId: string
 ): ApprovalResponse[] {
-  const identity = requireAuthenticated(ctx);
-
   // First verify the approval request exists and caller has access
   const approval = getApprovalRequest(db, ctx, approvalRequestId);
 

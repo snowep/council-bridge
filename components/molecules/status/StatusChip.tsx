@@ -18,7 +18,6 @@ const STATUS_COLOR_MAP: Record<string, StatusIndicatorProps['status']> = {
   completed: 'success',
   rejected: 'error',
   failed: 'error',
-  active: 'success',
   idle: 'info',
   speaking: 'primary',
   vacant: 'default',

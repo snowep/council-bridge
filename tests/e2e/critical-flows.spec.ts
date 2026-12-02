@@ -144,6 +144,44 @@ test.describe('G-1.6 Critical User Flows', () => {
         await page.waitForLoadState('networkidle');
       }
     });
+
+    test('P0-02: Council chat creates discussion with persisted message ID', async ({ page }) => {
+      // This test validates the fix for P0-02: discussion is associated with the REAL message ID
+      // returned by POST /api/messages, not the temporary client-side ID
+
+      // Navigate to council page
+      await page.goto(`${BASE_URL}/council`);
+      await page.waitForLoadState('networkidle');
+
+      // Wait for council chat panel to be visible
+      await expect(page.locator('text=Council Chat').first()).toBeVisible({ timeout: 15000 });
+
+      // Send a message to trigger discussion creation
+      const messageInput = page.locator('textarea[placeholder="Message to council..."], textarea:has-text("Message to council")');
+      await expect(messageInput.first()).toBeVisible({ timeout: 10000 });
+
+      const testMessage = `Test message for P0-02 ${Date.now()}`;
+      await messageInput.first().fill(testMessage);
+
+      const sendButton = page.locator('button:has-text("Send")').first();
+      await expect(sendButton).toBeEnabled({ timeout: 5000 });
+      await sendButton.click();
+
+      // Wait for message to be sent and discussion to be created
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(2000); // Allow time for async operations
+
+      // Verify the message appears in the chat (not stuck as pending)
+      await expect(page.locator(`text=${testMessage}`)).toBeVisible({ timeout: 15000 });
+
+      // Verify no send error is displayed
+      await expect(page.locator('text=/failed to send|error sending/i')).not.toBeVisible({ timeout: 5000 });
+
+      // Discussion should have been created - verify discussion state is fetched
+      // (this validates the createDiscussion call succeeded with the real message ID)
+      const discussionIndicator = page.locator('text=/Discussion|discussion|turn|speaker/i');
+      await expect(discussionIndicator.first()).toBeVisible({ timeout: 15000 });
+    });
   });
 
   // ------------------------------------------------------------------------

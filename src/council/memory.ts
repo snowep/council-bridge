@@ -339,7 +339,6 @@ export function updateCrossDivisionShare(
   const existing = db.query('SELECT * FROM cross_division_shares WHERE share_id = ?', [shareId])[0] as CrossDivisionShare;
   if (!existing) throw new Error(`Cross-division share '${shareId}' not found`);
 
-  const now = new Date().toISOString();
   db.runPreparedStatement('updateCrossDivisionShare', [
     updates.status ?? existing.status,
     updates.revoked_at ?? existing.revoked_at,
@@ -362,16 +361,6 @@ export interface ActivityItem {
   type: 'task' | 'deliverable' | 'staff' | 'division' | 'approval' | 'execution' | 'message' | 'meeting';
   href?: string;
   metadata?: Record<string, any>;
-}
-
-// Helper: Check if task belongs to owner context
-function taskBelongsToOwner(db: DatabaseInstance, taskId: string, ownerType: string, ownerId: string): boolean {
-  const task = db.query('SELECT assigned_to_type, assigned_to_id, created_by_type, created_by_id FROM tasks WHERE task_id = ?', [taskId]);
-  if (task.length === 0) return false;
-  const t = task[0];
-  // Founder sees all, others must own the task
-  if (ownerType === 'founder') return true;
-  return t.assigned_to_type === ownerType && t.assigned_to_id === ownerId;
 }
 
 export function listActivity(

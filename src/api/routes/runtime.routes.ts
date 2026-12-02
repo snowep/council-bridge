@@ -40,7 +40,7 @@ const heartbeatSchema = z.object({
 });
 
 // GET /api/runtime - Get current runtime state (Founder only)
-router.get('/', authMiddleware, founderOnly, asyncHandler(async (req: Request, res: Response) => {
+router.get('/', authMiddleware, founderOnly, asyncHandler(async (_req: Request, res: Response) => {
   const lifecycle = getRuntimeLifecycleManager(db);
   const state = lifecycle.getState();
 

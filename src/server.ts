@@ -14,7 +14,6 @@ import { createDatabase, DatabaseInstance } from './database.js';
 import {
   startSessionCleanupInterval,
   stopSessionCleanupInterval,
-  getSessionStats,
   setDbSessionStore
 } from './auth/session.js';
 
@@ -65,9 +64,6 @@ function handleFounderVerificationError(res: Response, result: { valid: boolean;
 import {
   createTaskAutonomyLevel,
   listTaskAutonomyLevels,
-  requestExecution,
-  approveExecution,
-  getExecutionHistory,
   setCryptoModule
 } from './council/operations.js';
 
@@ -286,7 +282,7 @@ function founderSignatureMiddleware(requiredOperations: string[]) {
 // ============================================================
 
 // Health check (no auth)
-app.get('/health', (req, res) => {
+app.get('/health', (_req, res) => {
   res.json({
     status: 'healthy',
     auth_mode: config.mode,
@@ -483,7 +479,7 @@ app.delete('/api/auth/session', authMiddleware, async (req, res) => {
 
 app.get('/api/auth/status', authMiddleware, async (req, res) => {
   const ctx = getAuthContext(req);
-  const { listActiveSessions, cleanupExpiredSessions, getSessionStats } = await import('./auth/session.js');
+  const { getSessionStats } = await import('./auth/session.js');
 
   res.json({
     authenticated: !!ctx,
@@ -500,7 +496,7 @@ app.get('/api/auth/status', authMiddleware, async (req, res) => {
   });
 });
 
-app.get('/api/auth/founder/public-key', async (req, res) => {
+app.get('/api/auth/founder/public-key', async (_req, res) => {
   const publicKey = getFounderPublicKey();
   const keyId = getFounderKeyId();
 
@@ -534,7 +530,7 @@ app.post('/api/task-autonomy',
   }
 );
 
-app.get('/api/task-autonomy', authMiddleware, async (req, res) => {
+app.get('/api/task-autonomy', authMiddleware, async (_req, res) => {
   try {
     const levels = listTaskAutonomyLevels(db);
     res.json(levels);
@@ -567,7 +563,7 @@ app.use('/api/metrics', metricsRoutes);
 
 // MCP endpoint - create new server+transport per request for stateless operation
 // NOTE: OPTIONS preflight must be handled BEFORE auth middleware
-app.options('/mcp', mcpRuntimeAuthMiddleware, (req, res) => {
+app.options('/mcp', mcpRuntimeAuthMiddleware, (_req, res) => {
   res.status(200).json({ success: true });
 });
 
@@ -606,7 +602,7 @@ app.all('/mcp', mcpRuntimeAuthMiddleware, async (req, res) => {
 
   // Use executeWithGuard for full TOCTOU protection including abort on permit loss
   const executionGuard = createRuntimeExecutionGuard(db);
-  const result = await executionGuard.executeWithGuard(authContext, async (ctx, signal) => {
+  const result = await executionGuard.executeWithGuard(authContext, async (_ctx, signal) => {
     const requestTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined
     });

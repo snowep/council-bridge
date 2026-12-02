@@ -5,13 +5,12 @@
 
 import { Router, Request, Response } from 'express';
 import { listApprovalRequests, getApprovalRequest, listApprovalResponses } from '../../council/operations.js';
-import { getDatabase } from '../../database.js';
-import { authMiddleware, getAuthContext, requireAuth, requireFounder } from '../middleware/authentication.js';
-import { asyncHandler, ValidationError, NotFoundError } from '../middleware/error-handler.js';
-import { ListApprovalsSchema, ApproveExecutionSchema } from '../schemas/index.js';
+import { authMiddleware, requireAuth } from '../middleware/authentication.js';
+import { asyncHandler } from '../middleware/error-handler.js';
+import { ListApprovalsSchema } from '../schemas/index.js';
+import { databaseInstance as db } from '../../database.js';
 
 const router = Router();
-import { databaseInstance as db } from '../../database.js';
 
 // Apply auth middleware to all routes
 router.use(authMiddleware);

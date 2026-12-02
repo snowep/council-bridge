@@ -51,6 +51,7 @@ const getChamberDimensions = (isMobile: boolean, isTablet: boolean) => {
 const PRESENCE_CONFIG: Record<string, { label: string; color: string }> = {
   idle: { label: 'Idle', color: '#9e9e9e' },
   vacant: { label: 'Vacant', color: '#757575' },
+  speaking: { label: 'Speaking', color: '#2196f3' },
 };
 
 interface CouncilChamberProps {
@@ -133,8 +134,6 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
 
   const presenceLegendItems = [
     { state: 'speaking', label: 'Speaking' },
-    { state: 'listening', label: 'Listening' },
-    { state: 'waiting', label: 'Waiting' },
     { state: 'idle', label: 'Idle' },
     { state: 'vacant', label: 'Vacant' },
   ];
@@ -209,7 +208,7 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
         const position = seatPositions.find(p => p.seat.seat_id === seat.seat_id);
         const isFocused = logicalIndex === focusedSeatIndex;
 
-        const presenceConfig = presence ? PRESENCE_CONFIG[presence] : { label: 'Unknown', color: '#757575' };
+        const presenceConfig = PRESENCE_CONFIG[presence ?? 'idle'] ?? { label: 'Unknown', color: '#9e9e9e' };
         const seatAriaLabel = `${seat.name}${persona ? `, ${persona.name}` : ''}${seat.status === 'vacant' || !persona ? ', vacant' : ''}, ${presenceConfig.label}${activeSeatId === seat.seat_id ? ', active speaker' : ''}`;
 
         return (
@@ -256,7 +255,7 @@ const CouncilChamber: React.FC<CouncilChamberProps> = ({
         aria-label="Presence status legend"
       >
         {presenceLegendItems.map(({ state, label }) => {
-          const config = PRESENCE_CONFIG[state];
+          const config = PRESENCE_CONFIG[state] ?? { label: 'Unknown', color: '#9e9e9e' };
           return (
             <Tooltip key={state} title={label} enterDelay={300}>
               <Chip
@@ -351,7 +350,8 @@ export default function CouncilPage() {
       if (isVacant) {
         newPresenceMap[seat.seat_id] = 'vacant';
       } else if (activeSeatId === seat.seat_id) {
-        newPresenceMap[seat.seat_id] = 'active';
+        // Active speaker should be 'speaking' for UI consistency with CouncilSeat
+        newPresenceMap[seat.seat_id] = 'speaking';
       } else {
         newPresenceMap[seat.seat_id] = 'idle';
       }

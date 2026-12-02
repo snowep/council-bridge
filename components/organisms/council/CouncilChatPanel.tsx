@@ -146,10 +146,11 @@ export function CouncilChatPanel({ seats, personas, onDiscussionStateChange }: C
       const response = await apiPost<any>('/api/messages', { recipient_id: COUNCIL_CONVERSATION_ID, content });
 
       const realMessage = formatMessage(response);
+      const realMessageId = realMessage.message_id;
       setMessages(prev => [...prev.filter(m => m.message_id !== tempId), realMessage]);
 
-      // Create discussion from this founder message
-      await createDiscussion(tempId, content);
+      // Create discussion from this founder message using the REAL persisted message ID
+      await createDiscussion(realMessageId, content);
       setMessageSent(true);
     } catch (err: any) {
       setMessages(prev => prev.filter(m => m.message_id !== tempId));

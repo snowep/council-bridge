@@ -14,7 +14,6 @@ import {
   Settings as SettingsIcon,
   Chat as ChatIcon,
   MenuOpenOutlined,
-  CloseOutlined,
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 

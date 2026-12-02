@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Shell } from '@/components/templates/shell/Shell';
+import { DashboardShell } from '@/components/templates/shell';
 
 export const metadata: Metadata = {
   title: 'Council Bridge',
@@ -11,5 +11,5 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <Shell>{children}</Shell>;
+  return <DashboardShell>{children}</DashboardShell>;
 }

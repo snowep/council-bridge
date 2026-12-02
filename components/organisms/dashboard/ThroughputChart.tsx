@@ -271,14 +271,18 @@ export function ThroughputChart({ data: propData, error, onRefresh, height = 280
             Refreshed {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: 'var(--font-family-mono, monospace)', fontSize: '0.875rem', fontWeight: 500 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#90caf9' }}>
-              <Box sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#90caf9' }} />
-              <span>{latest.approvals}/min</span>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#4db6ac' }}>
-              <Box sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#4db6ac' }} />
-              <span>{latest.executions}/min</span>
-            </Box>
+            {latest && (
+              <>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#90caf9' }}>
+                  <Box sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#90caf9' }} />
+                  <span>{latest.approvals}/min</span>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#4db6ac' }}>
+                  <Box sx={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#4db6ac' }} />
+                  <span>{latest.executions}/min</span>
+                </Box>
+              </>
+            )}
           </Box>
         </Box>
       </Box>
