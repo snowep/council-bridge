@@ -57,31 +57,50 @@ export default function LoginPage() {
     const fetchOptions = async () => {
       try {
         const [seatsRes, staffRes, divisionsRes] = await Promise.allSettled([
-          fetch('/api/council/seats').then(r => r.json()).catch(() => ({ seats: [] })),
-          fetch('/api/staff').then(r => r.json()).catch(() => ({ staff: [] })),
-          fetch('/api/divisions').then(r => r.json()).catch(() => ({ divisions: [] })),
+          fetch('/api/council/seats').then(r => {
+            if (!r.ok) throw new Error('Failed to fetch seats');
+            return r.json();
+          }).catch((e) => {
+            console.warn('Could not load seats:', e.message);
+            return { seats: [] };
+          }),
+          fetch('/api/staff').then(r => {
+            if (!r.ok) throw new Error('Failed to fetch staff');
+            return r.json();
+          }).catch((e) => {
+            console.warn('Could not load staff:', e.message);
+            return { staff: [] };
+          }),
+          fetch('/api/divisions').then(r => {
+            if (!r.ok) throw new Error('Failed to fetch divisions');
+            return r.json();
+          }).catch((e) => {
+            console.warn('Could not load divisions:', e.message);
+            return { divisions: [] };
+          }),
         ]);
         // Map backend responses to { value, label } format
-        setSeatOptions(
-          (seatsRes.status === 'fulfilled' && seatsRes.value?.seats ? seatsRes.value.seats : []).map((s: any) => ({
-            value: s.seat_id,
-            label: s.name || s.seat_id,
-          }))
-        );
-        setStaffOptions(
-          (staffRes.status === 'fulfilled' && staffRes.value?.staff ? staffRes.value.staff : []).map((s: any) => ({
-            value: s.staff_id,
-            label: s.name || s.staff_id,
-          }))
-        );
-        setDivisionOptions(
-          (divisionsRes.status === 'fulfilled' && divisionsRes.value?.divisions ? divisionsRes.value.divisions : []).map((d: any) => ({
-            value: d.division_id,
-            label: d.name || d.division_id,
-          }))
-        );
-      } catch {
-        // Keep empty arrays on error
+        const newSeatOptions = (seatsRes.status === 'fulfilled' && seatsRes.value?.seats ? seatsRes.value.seats : []).map((s: any) => ({
+          value: s.seat_id,
+          label: s.name || s.seat_id,
+        }));
+        const newStaffOptions = (staffRes.status === 'fulfilled' && staffRes.value?.staff ? staffRes.value.staff : []).map((s: any) => ({
+          value: s.staff_id,
+          label: s.name || s.staff_id,
+        }));
+        const newDivisionOptions = (divisionsRes.status === 'fulfilled' && divisionsRes.value?.divisions ? divisionsRes.value.divisions : []).map((d: any) => ({
+          value: d.division_id,
+          label: d.name || d.division_id,
+        }));
+
+        // Show loading warning if critical data is missing (founders always available)
+        // If no staff/divisions loaded, user can still login with founder account
+
+        setSeatOptions(newSeatOptions);
+        setStaffOptions(newStaffOptions);
+        setDivisionOptions(newDivisionOptions);
+      } catch (e: any) {
+        // Keep empty arrays - founder account is always available
       }
     };
     fetchOptions();

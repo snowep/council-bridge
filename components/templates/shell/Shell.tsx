@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, Toolbar, Typography, IconButton, CssBaseline } from '@mui/material';
+import { Box, Toolbar, Typography, IconButton, CssBaseline, useMediaQuery, useTheme } from '@mui/material';
 import { MenuOpenOutlined, CloseOutlined, Brightness4, Brightness7 } from '@mui/icons-material';
 import { usePathname } from 'next/navigation';
 import { MainNav } from '@/components/organisms/navigation/MainNav';
@@ -9,12 +9,19 @@ import { useThemeStore } from '@/components/providers/theme-provider';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pathname = usePathname();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const isActive = (key: string) => pathname.includes(key);
 
   const handleToggle = () => {
-    setCollapsed(!collapsed);
+    if (isMobile) {
+      setMobileNavOpen(!mobileNavOpen);
+    } else {
+      setCollapsed(!collapsed);
+    }
   };
 
   const { mode, setMode } = useThemeStore();
@@ -26,12 +33,47 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
       <CssBaseline />
-      {/* Sidebar navigation */}
-      <MainNav
-        collapsed={collapsed}
-        onToggle={handleToggle}
-        isActive={isActive}
-      />
+
+      {/* Mobile navigation drawer */}
+      {isMobile && (
+        <Box
+          component="div"
+          sx={{
+            position: 'fixed',
+            top: 0,
+            left: mobileNavOpen ? 0 : -280,
+            width: 280,
+            height: '100vh',
+            bgcolor: 'background.paper',
+            borderRight: 1,
+            borderColor: 'divider',
+            zIndex: 1200,
+            transition: 'left 0.3s ease',
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              top: 0,
+              right: -10,
+              width: 10,
+              height: '100%',
+              bgcolor: 'transparent',
+            },
+          }}
+          aria-hidden={!mobileNavOpen}
+        >
+          <MainNav collapsed={false} onToggle={handleToggle} isActive={isActive} />
+        </Box>
+      )}
+
+      {/* Desktop sidebar navigation */}
+      {!isMobile && (
+        <MainNav
+          collapsed={collapsed}
+          onToggle={handleToggle}
+          isActive={isActive}
+        />
+      )}
+
       <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
         {/* Top bar with navigation toggle */}
         <Toolbar
@@ -46,10 +88,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <IconButton
               onClick={handleToggle}
-              aria-label="Toggle navigation"
+              aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
               sx={{ width: 24, height: 24 }}
             >
-              {collapsed ? <CloseOutlined /> : <MenuOpenOutlined />}
+              {isMobile ? (mobileNavOpen ? <CloseOutlined /> : <MenuOpenOutlined />) : (collapsed ? <CloseOutlined /> : <MenuOpenOutlined />)}
             </IconButton>
             <Typography variant="h6" sx={{ flexGrow: 1 }}>
               Council Bridge

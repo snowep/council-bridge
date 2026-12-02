@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -24,6 +24,7 @@ const SettingsPage: React.FC = () => {
   const { mode: themeMode, setMode } = useThemeStore();
   const [error, setError] = useState<string | null>(null);
   const [showSavedToast, setShowSavedToast] = useState(false);
+  // Use local state for controls, sync to theme store
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [sessionTimeout, setSessionTimeout] = useState(30);
 
@@ -33,36 +34,49 @@ const SettingsPage: React.FC = () => {
     }
   }, [authLoading, authContext, router]);
 
-  const handleRefresh = () => { setError(null); };
-
-  const saveSettings = (modeToSave?: 'light' | 'dark') => {
-    try {
-      // Use provided mode or current themeMode
-      const effectiveMode = modeToSave ?? themeMode;
-      localStorage.setItem('settings-light-mode', effectiveMode);
-      localStorage.setItem('settings-notifications', String(notificationsEnabled));
-      localStorage.setItem('settings-session-timeout', String(sessionTimeout));
-      setShowSavedToast(true);
-      setTimeout(() => setShowSavedToast(false), 3000);
-    } catch {
-      setError('Failed to save settings');
-    }
-  };
-
+  // Load settings from localStorage on auth
   useEffect(() => {
     if (!authLoading && authContext) {
       try {
-        const savedTheme = localStorage.getItem('settings-light-mode');
-        if (savedTheme === 'light' || savedTheme === 'dark') {
-          setMode(savedTheme);
-        }
         const savedNotifications = localStorage.getItem('settings-notifications');
         if (savedNotifications !== null) setNotificationsEnabled(savedNotifications === 'true');
         const savedTimeout = localStorage.getItem('settings-session-timeout');
         if (savedTimeout) setSessionTimeout(parseInt(savedTimeout, 10));
       } catch { }
     }
-  }, [authLoading, authContext, setMode, setNotificationsEnabled, setSessionTimeout]);
+  }, [authLoading, authContext]);
+
+  // Save settings with consistent key
+  const saveSettings = useCallback(async (mode?: 'light' | 'dark', notifications?: boolean, timeout?: number) => {
+    try {
+      const effectiveMode = mode ?? themeMode;
+      const effectiveNotifications = notifications ?? notificationsEnabled;
+      const effectiveTimeout = timeout ?? sessionTimeout;
+      // Use single authoritative key for theme (theme_mode) - the global theme provider already uses this
+      localStorage.setItem('theme_mode', effectiveMode);
+      localStorage.setItem('settings-notifications', String(effectiveNotifications));
+      localStorage.setItem('settings-session-timeout', String(effectiveTimeout));
+      setShowSavedToast(true);
+      setTimeout(() => setShowSavedToast(false), 3000);
+    } catch {
+      setError('Failed to save settings');
+    }
+  }, [themeMode, notificationsEnabled, sessionTimeout]);
+
+  // Refresh settings from storage (reload all settings)
+  const handleRefresh = useCallback(() => {
+    setError(null);
+    try {
+      const savedTheme = localStorage.getItem('theme_mode') || localStorage.getItem('settings-light-mode');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        setMode(savedTheme);
+      }
+      const savedNotifications = localStorage.getItem('settings-notifications');
+      if (savedNotifications !== null) setNotificationsEnabled(savedNotifications === 'true');
+      const savedTimeout = localStorage.getItem('settings-session-timeout');
+      if (savedTimeout) setSessionTimeout(parseInt(savedTimeout, 10));
+    } catch { }
+  }, [setMode]);
 
   if (authLoading) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}><Typography variant="body1">Loading settings...</Typography></Box>;
@@ -110,7 +124,13 @@ const SettingsPage: React.FC = () => {
           <Divider />
           <Switch
             checked={notificationsEnabled}
-            onChange={(e) => { const t = e.target as HTMLInputElement; if (t) { setNotificationsEnabled(t.checked); saveSettings(); } }}
+            onChange={(e) => {
+              const t = e.target as HTMLInputElement;
+              const newValue = t.checked;
+              setNotificationsEnabled(newValue);
+              // Save immediately with the new value (fixes race condition)
+              saveSettings(undefined, newValue, undefined);
+            }}
           />
         </CardContent>
       </Card>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Box, Typography, IconButton, ListItemButton } from '@mui/material';
+import { Box, Typography, IconButton, ListItemButton, useMediaQuery, useTheme } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
   People as PeopleIcon,
@@ -13,6 +13,7 @@ import {
   Person as PersonIcon,
   Settings as SettingsIcon,
   Chat as ChatIcon,
+  MenuOpenOutlined,
   CloseOutlined,
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
@@ -48,37 +49,59 @@ interface MainNavProps {
 
 export function MainNav({ collapsed, onToggle, isActive }: MainNavProps) {
   const router = useRouter();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const handleClick = (href: string) => {
     router.push(href);
   };
 
+  // On mobile, show full nav without collapse toggle in header
+  const showToggleInHeader = !isMobile;
+
   return (
     <Box
       sx={{
         flexShrink: 0,
-        width: collapsed ? 64 : 280,
+        width: isMobile ? '100%' : (collapsed ? 64 : 280),
+        minWidth: isMobile ? 'auto' : 64,
+        maxWidth: isMobile ? '100%' : 280,
         bgcolor: 'background.paper',
-        borderRight: 1,
+        borderRight: isMobile ? 'none' : 1,
         borderColor: 'divider',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
+        borderBottom: isMobile ? 1 : 'none',
+        height: isMobile ? 'auto' : '100vh',
         overflow: 'auto',
+        position: isMobile ? 'relative' : 'relative',
       }}
     >
-      {/* Header with toggle */}
-      <Box onClick={onToggle} sx={{ p: 1, cursor: 'pointer' }}>
-        {collapsed ? (
-          <IconButton size="small">
-            <CloseOutlined />
-          </IconButton>
-        ) : (
+      {/* Header with toggle (only on desktop) */}
+      {showToggleInHeader && (
+        <Box onClick={onToggle} sx={{ p: 1, cursor: 'pointer' }}>
+          {collapsed ? (
+            <IconButton
+              size="small"
+              aria-label="Expand navigation"
+              title="Expand navigation"
+            >
+              <MenuOpenOutlined />
+            </IconButton>
+          ) : (
+            <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1rem' }}>
+              Council Bridge
+            </Typography>
+          )}
+        </Box>
+      )}
+
+      {/* Header for mobile (title only) */}
+      {isMobile && !showToggleInHeader && (
+        <Box sx={{ p: 1, pb: 0.5 }}>
           <Typography variant="h6" sx={{ fontWeight: 600, fontSize: '1rem' }}>
-            Council Bridge
+            Menu
           </Typography>
-        )}
-      </Box>
+        </Box>
+      )}
 
       {/* Navigation items */}
       <Box sx={{ flex: 1, py: 1 }}>
@@ -87,11 +110,20 @@ export function MainNav({ collapsed, onToggle, isActive }: MainNavProps) {
             key={item.key}
             onClick={() => handleClick(item.href)}
             selected={isActive(item.key)}
+            component="a"
+            href={item.href}
             sx={{
               justifyContent: collapsed ? 'center' : 'flex-start',
               px: collapsed ? 1 : 2,
               minHeight: 40,
+              // Accessible link semantics
+              '&:focus-visible': {
+                outline: `2px solid ${theme.palette.primary.main}`,
+                outlineOffset: '2px',
+              },
             }}
+            aria-label={item.label}
+            title={item.label}
           >
             <item.Icon
               sx={{
@@ -99,6 +131,7 @@ export function MainNav({ collapsed, onToggle, isActive }: MainNavProps) {
                 mr: collapsed ? 0 : 2,
                 color: isActive(item.key) ? 'primary.main' : 'text.secondary',
               }}
+              aria-hidden="true"
             />
             {!collapsed && (
               <Typography

@@ -8,6 +8,7 @@ import { StatusChip } from '@/components/molecules/status';
 interface Persona {
   name: string;
   role?: string;
+  description?: string; // API returns description, use as role fallback
 }
 
 interface CouncilSeat {
@@ -304,7 +305,10 @@ export function CouncilSeat({
             }}
           >
             {persona.name}
-            {persona.role && ` • ${persona.role}`}
+            {(() => {
+              const roleText = persona.role || persona.description || '';
+              return roleText ? ` • ${roleText.slice(0, 30)}${roleText.length > 30 ? '…' : ''}` : '';
+            })()}
           </Typography>
         )}
         {/* Replaceable status indicator */}
