@@ -25,6 +25,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Snackbar,
   Stack,
 } from '@mui/material';
 import {
@@ -39,7 +40,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { ExecutionStatus, ExecutionRequest, ExecutionHistory } from '@/types/api';
-import { apiGet, getErrorMessage } from '@/lib/api-client';
+import { apiGet, apiPost, getErrorMessage } from '@/lib/api-client';
 
 const statusColors: Record<ExecutionStatus, 'success' | 'warning' | 'error' | 'info' | 'default'> = {
   completed: 'success',
@@ -61,9 +62,9 @@ const getStatusChip = (status: ExecutionStatus) => (
     color={statusColors[status]}
     icon={
       status === 'completed' ? <CheckCircleOutlined fontSize="small" /> :
-      status === 'running' ? <ScheduleOutlined fontSize="small" /> :
+      status === 'approved' ? <CheckCircleOutlined fontSize="small" /> :
       status === 'failed' ? <ErrorOutlined fontSize="small" /> :
-      status === 'cancelled' ? <CancelOutlined fontSize="small" /> : undefined
+      status === 'cancelled' ? <CancelOutlined fontSize="small" /> : <ScheduleOutlined fontSize="small" />
     }
   />
 );
@@ -78,6 +79,12 @@ const ExecutionsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
+
+  // Action dialogs
+  const [actionDialogOpen, setActionDialogOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'execute' | 'cancel' | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity?: 'success' | 'error' | 'info' }>({ open: false, message: '' });
 
   useEffect(() => {
     if (!authLoading && !authContext) {
@@ -144,8 +151,71 @@ const ExecutionsPage: React.FC = () => {
     return new Date(dateString).toLocaleString();
   };
 
+  // Check if user is founder
+  const isFounder = authContext?.owner_type === 'founder';
+
+  // Execute action handler
+  const handleExecuteAction = async () => {
+    if (!selectedExecution || !pendingAction) return;
+
+    setActionLoading(true);
+
+    try {
+      if (pendingAction === 'execute') {
+        await apiPost<{ result: any }>(`/api/executions/${selectedExecution.execution_id}/execute`, {});
+        setSnackbar({ open: true, message: 'Execution completed', severity: 'success' });
+      } else if (pendingAction === 'cancel') {
+        await apiPost<{ result: any }>(`/api/executions/${selectedExecution.execution_id}/cancel`, {
+          error_message: 'Cancelled by user'
+        });
+        setSnackbar({ open: true, message: 'Execution cancelled', severity: 'info' });
+      }
+
+      // Refresh executions
+      fetchExecutions();
+      setViewDialogOpen(false);
+    } catch (err: any) {
+      const message = getErrorMessage(err, 'Action failed');
+      setSnackbar({ open: true, message: message, severity: 'error' });
+    } finally {
+      setActionLoading(false);
+      setPendingAction(null);
+      setActionDialogOpen(false);
+    }
+  };
+
+  // Get filtered executions by tab
+  const tabStatuses: ExecutionStatus[] = ['approval_required', 'running', 'completed', 'failed', 'cancelled'];
+
   const getFilteredExecutions = (status: ExecutionStatus) => {
     return executions.filter(e => e.status === status);
+  };
+
+  // Get all pending executions for Pending tab
+  const getPendingExecutions = () => {
+    return executions.filter(e =>
+      e.status === 'approval_required' ||
+      e.status === 'queued' ||
+      e.status === 'proposed' ||
+      e.status === 'permission_check'
+    );
+  };
+
+  // Check if action is available based on status
+  const isActionAvailable = (status: ExecutionStatus): boolean => {
+    if (status === 'running') return true; // Can cancel
+    if (status === 'queued' || status === 'approved') return isFounder; // Founder can execute
+    return false;
+  };
+
+  const handleActionClick = (execution: ExecutionRequest) => {
+    if (execution.status === 'running') {
+      setPendingAction('cancel');
+      setActionDialogOpen(true);
+    } else if ((execution.status === 'queued' || execution.status === 'approved') && isFounder) {
+      setPendingAction('execute');
+      setActionDialogOpen(true);
+    }
   };
 
   if (authLoading) {
@@ -181,14 +251,6 @@ const ExecutionsPage: React.FC = () => {
     );
   }
 
-  const statuses: { status: ExecutionStatus; label: string; icon: React.ReactElement }[] = [
-    { status: 'pending' as ExecutionStatus, label: 'Pending', icon: <ScheduleOutlined /> },
-    { status: 'running', label: 'Running', icon: <PlayArrowOutlined /> },
-    { status: 'completed', label: 'Completed', icon: <CheckCircleOutlined /> },
-    { status: 'failed', label: 'Failed', icon: <ErrorOutlined /> },
-    { status: 'cancelled', label: 'Cancelled', icon: <CancelOutlined /> },
-  ];
-
   return (
     <Box sx={{ width: '100%' }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
@@ -209,7 +271,7 @@ const ExecutionsPage: React.FC = () => {
           scrollButtons="auto"
           sx={{ minWidth: '100%' }}
         >
-          <Tab id="executions-tab-0" label={`Pending (${getFilteredExecutions('pending' as ExecutionStatus).length})`} icon={<ScheduleOutlined />} aria-controls="executions-tabpanel-0" />
+          <Tab id="executions-tab-0" label={`Pending (${getPendingExecutions().length})`} icon={<ScheduleOutlined />} aria-controls="executions-tabpanel-0" />
           <Tab id="executions-tab-1" label={`Running (${getFilteredExecutions('running').length})`} icon={<PlayArrowOutlined />} aria-controls="executions-tabpanel-1" />
           <Tab id="executions-tab-2" label={`Completed (${getFilteredExecutions('completed').length})`} icon={<CheckCircleOutlined />} aria-controls="executions-tabpanel-2" />
           <Tab id="executions-tab-3" label={`Failed (${getFilteredExecutions('failed').length})`} icon={<ErrorOutlined />} aria-controls="executions-tabpanel-3" />
@@ -220,9 +282,9 @@ const ExecutionsPage: React.FC = () => {
       {/* Status Tabs */}
       {tabValue < 5 && (
         <Box>
-          {getFilteredExecutions(statuses[tabValue].status).length === 0 ? (
+          {(tabValue === 0 ? getPendingExecutions() : getFilteredExecutions(tabStatuses[tabValue])).length === 0 ? (
             <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-              No {statuses[tabValue].label.toLowerCase()} executions found
+              {tabValue === 0 ? 'No pending executions' : `No ${tabStatuses[tabValue].replace(/_/g, ' ')} executions found`}
             </Typography>
           ) : (
             <TableContainer>
@@ -239,7 +301,7 @@ const ExecutionsPage: React.FC = () => {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {getFilteredExecutions(statuses[tabValue].status).map((execution) => (
+                  {(tabValue === 0 ? getPendingExecutions() : getFilteredExecutions(tabStatuses[tabValue])).map((execution) => (
                     <TableRow key={execution.execution_id} hover>
                       <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>
                         #{execution.execution_id.slice(0, 8)}
@@ -260,11 +322,24 @@ const ExecutionsPage: React.FC = () => {
                         {formatDate(execution.created_at)}
                       </TableCell>
                       <TableCell>
-                        <Tooltip title="View Details">
-                          <IconButton onClick={() => fetchExecutionDetail(execution.execution_id)} aria-label="View details" size="small">
-                            <VisibilityOutlined />
-                          </IconButton>
-                        </Tooltip>
+                        <Box sx={{ display: 'flex', gap: 0.5 }}>
+                          {isActionAvailable(execution.status) && (
+                            <Tooltip title={execution.status === 'running' ? 'Cancel execution' : 'Execute execution'}>
+                              <IconButton
+                                onClick={() => handleActionClick(execution)}
+                                aria-label="Action"
+                                size="small"
+                              >
+                                {execution.status === 'running' ? <CancelOutlined /> : <PlayArrowOutlined />}
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          <Tooltip title="View Details">
+                            <IconButton onClick={() => fetchExecutionDetail(execution.execution_id)} aria-label="View details" size="small">
+                              <VisibilityOutlined />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -274,6 +349,42 @@ const ExecutionsPage: React.FC = () => {
           )}
         </Box>
       )}
+
+      {/* Action Confirmation Dialog */}
+      <Dialog
+        open={actionDialogOpen}
+        onClose={() => setActionDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        {pendingAction && selectedExecution && (
+          <>
+            <DialogTitle>{pendingAction === 'execute' ? 'Execute Execution' : 'Cancel Execution'}</DialogTitle>
+            <DialogContent>
+              <Typography>
+                {selectedExecution?.status === 'running' && 'Cancel this running execution?'}
+                {selectedExecution?.status !== 'running' && isFounder && 'Execute this queued/approved execution?'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <strong>ID:</strong> #{selectedExecution.execution_id.slice(0, 8)}
+              </Typography>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setActionDialogOpen(false)} disabled={actionLoading}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleExecuteAction}
+                variant="contained"
+                color={pendingAction === 'execute' ? 'success' : 'error'}
+                disabled={actionLoading}
+              >
+                {pendingAction === 'execute' ? 'Execute' : 'Cancel'}
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
 
       {/* View Execution Details Dialog */}
       <Dialog
@@ -383,6 +494,43 @@ const ExecutionsPage: React.FC = () => {
                   </Card>
                 )}
 
+                {/* Action Buttons in Dialog */}
+                {isActionAvailable(selectedExecution.status) && (
+                  <Card>
+                    <CardContent>
+                      <Typography variant="h6" gutterBottom>Actions</Typography>
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        {selectedExecution.status === 'running' && (
+                          <Button
+                            variant="contained"
+                            color="error"
+                            onClick={() => {
+                              setActionDialogOpen(false);
+                              setPendingAction('cancel');
+                              setActionDialogOpen(true);
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        )}
+                        {(selectedExecution.status === 'queued' || selectedExecution.status === 'approved') && isFounder && (
+                          <Button
+                            variant="contained"
+                            color="success"
+                            onClick={() => {
+                              setActionDialogOpen(false);
+                              setPendingAction('execute');
+                              setActionDialogOpen(true);
+                            }}
+                          >
+                            Execute
+                          </Button>
+                        )}
+                      </Box>
+                    </CardContent>
+                  </Card>
+                )}
+
                 {/* Execution History */}
                 <Card>
                   <CardContent>
@@ -427,6 +575,15 @@ const ExecutionsPage: React.FC = () => {
           </>
         )}
       </Dialog>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={6000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        message={snackbar.message}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      />
     </Box>
   );
 };

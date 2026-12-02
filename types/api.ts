@@ -5,16 +5,21 @@
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
 
 export interface ApprovalRequest {
-  approval_id: string;
-  requester_type: 'staff' | 'division' | 'founder';
-  requester_id: string;
+  approval_request_id: string;
+  execution_id: string;
+  requested_by_type: 'staff' | 'division' | 'founder';
+  requested_by_id: string;
   title: string;
   description: string;
+  justification: string;
   payload: Record<string, unknown>;
   status: ApprovalStatus;
-  expires_at: string | null;
-  required_approvers: number;
-  current_approvers: number;
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  deadline: string | null;
+  approved_by_type: string | null;
+  approved_by_id: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
   created_at: string;
   updated_at: string;
 }

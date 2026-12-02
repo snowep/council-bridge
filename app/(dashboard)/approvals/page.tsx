@@ -26,17 +26,21 @@ import {
   DialogActions,
   TextField,
   InputAdornment,
+  Stack,
+  Snackbar,
 } from '@mui/material';
 import {
   SearchOutlined,
   RefreshOutlined,
   VisibilityOutlined,
   GavelOutlined,
+  ThumbUpOutlined,
+  ThumbDownOutlined,
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-context';
 import type { ApprovalRequest, ApprovalResponse, ApprovalStatus } from '@/types/api';
-import { apiGet, getErrorMessage } from '@/lib/api-client';
+import { apiGet, apiPost, getErrorMessage } from '@/lib/api-client';
 
 const ApprovalsPage: React.FC = () => {
   const router = useRouter();
@@ -49,6 +53,10 @@ const ApprovalsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchValue, setSearchValue] = useState('');
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [actionDialogOpen, setActionDialogOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'approve' | 'reject' | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity?: 'success' | 'error' | 'info' }>({ open: false, message: '' });
 
   const statuses: ApprovalStatus[] = ['pending', 'approved', 'rejected', 'expired'];
 
@@ -126,6 +134,25 @@ const ApprovalsPage: React.FC = () => {
     }
   };
 
+  const executeAction = async (approvalId: string, action: 'approve' | 'reject') => {
+    if (!authContext) return;
+    setActionLoading(true);
+    try {
+      await apiPost('/api/approvals/' + approvalId + '/' + (action === 'approve' ? 'approve' : 'reject'), {
+        approved: action === 'approve',
+        rejection_reason: action === 'reject' ? '' : undefined,
+      });
+      setSnackbar({ open: true, message: `Approval ${action}d`, severity: 'success' });
+      fetchApprovals();
+      setActionDialogOpen(false);
+    } catch (err) {
+      const message = getErrorMessage(err, `Failed to ${action} approval`);
+      setSnackbar({ open: true, message, severity: 'error' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const filteredApprovals = approvals.filter(approval => {
     if (value === 0) return true;
     return approval.status === statuses[value - 1];
@@ -163,6 +190,9 @@ const ApprovalsPage: React.FC = () => {
       </Box>
     );
   }
+
+  const isFounder = authContext.owner_type === 'founder';
+  const canAct = (status: ApprovalStatus) => status === 'pending';
 
   return (
     <Box sx={{ width: '100%' }}>
@@ -230,17 +260,16 @@ const ApprovalsPage: React.FC = () => {
                 <TableCell>Description</TableCell>
                 <TableCell>Requester</TableCell>
                 <TableCell>Status</TableCell>
-                <TableCell>Approvers</TableCell>
-                <TableCell>Expires</TableCell>
+                <TableCell>Deadline</TableCell>
                 <TableCell>Created</TableCell>
                 <TableCell>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {filteredApprovals.map((approval) => (
-                <TableRow key={approval.approval_id} hover>
+                <TableRow key={approval.approval_request_id} hover>
                   <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.875rem', maxWidth: 150 }}>
-                    {approval.approval_id}
+                    #{approval.approval_request_id.slice(0, 8)}
                   </TableCell>
                   <TableCell sx={{ maxWidth: 200 }}>
                     {approval.title}
@@ -249,7 +278,7 @@ const ApprovalsPage: React.FC = () => {
                     {approval.description}
                   </TableCell>
                   <TableCell>
-                    {approval.requester_type}: {approval.requester_id}
+                    {approval.requested_by_type}: {approval.requested_by_id}
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -259,21 +288,40 @@ const ApprovalsPage: React.FC = () => {
                       variant="outlined"
                     />
                   </TableCell>
-                  <TableCell>
-                    {approval.current_approvers}/{approval.required_approvers}
-                  </TableCell>
                   <TableCell sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                    {approval.expires_at ? formatDateTime(approval.expires_at) : <Typography variant="body2" color="text.secondary">—</Typography>}
+                    {approval.deadline ? formatDateTime(approval.deadline) : '—'}
                   </TableCell>
                   <TableCell sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
                     {formatDate(approval.created_at)}
                   </TableCell>
                   <TableCell>
-                    <Tooltip title="View Details">
-                      <IconButton onClick={() => fetchApprovalDetails(approval.approval_id)} aria-label="View details" size="small">
-                        <VisibilityOutlined />
-                      </IconButton>
-                    </Tooltip>
+                    <Box sx={{ display: 'flex', gap: 0.5 }}>
+                      {canAct(approval.status) && isFounder && (
+                        <>
+                          <Tooltip title="Approve">
+                            <IconButton onClick={() => {
+                              setPendingAction('approve');
+                              setActionDialogOpen(true);
+                            }} aria-label="Approve" size="small">
+                              <ThumbUpOutlined />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Reject">
+                            <IconButton onClick={() => {
+                              setPendingAction('reject');
+                              setActionDialogOpen(true);
+                            }} aria-label="Reject" size="small">
+                              <ThumbDownOutlined />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      )}
+                      <Tooltip title="View Details">
+                        <IconButton onClick={() => fetchApprovalDetails(approval.approval_request_id)} aria-label="View details" size="small">
+                          <VisibilityOutlined />
+                        </IconButton>
+                      </Tooltip>
+                    </Box>
                   </TableCell>
                 </TableRow>
               ))}
@@ -281,6 +329,47 @@ const ApprovalsPage: React.FC = () => {
           </Table>
         </TableContainer>
       )}
+
+      {/* Action Dialog */}
+      <Dialog
+        open={actionDialogOpen}
+        onClose={() => setActionDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        {pendingAction && selectedApproval && (
+          <>
+            <DialogTitle>{pendingAction === 'approve' ? 'Approve Approval' : 'Reject Approval'}</DialogTitle>
+            <DialogContent>
+              <Typography>
+                {selectedApproval.title}
+              </Typography>
+              {pendingAction === 'reject' && (
+                <TextField
+                  label="Rejection Reason"
+                  multiline
+                  rows={3}
+                  fullWidth
+                  sx={{ mt: 2 }}
+                />
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setActionDialogOpen(false)} disabled={actionLoading}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => executeAction(selectedApproval.approval_request_id, pendingAction)}
+                variant="contained"
+                color={pendingAction === 'approve' ? 'success' : 'error'}
+                loading={actionLoading}
+              >
+                {pendingAction === 'approve' ? 'Approve' : 'Reject'}
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
 
       {/* View Approval Details Dialog */}
       <Dialog
@@ -296,7 +385,7 @@ const ApprovalsPage: React.FC = () => {
               <Box>
                 <Typography variant="h6">{selectedApproval.title}</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {selectedApproval.approval_id}
+                  #{selectedApproval.approval_request_id.slice(0, 8)}
                 </Typography>
               </Box>
               <Chip
@@ -315,7 +404,7 @@ const ApprovalsPage: React.FC = () => {
                       <Box>
                         <Typography variant="caption" color="text.secondary">Approval ID</Typography>
                         <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>
-                          {selectedApproval.approval_id}
+                          #{selectedApproval.approval_request_id.slice(0, 8)}
                         </Typography>
                       </Box>
                       <Box>
@@ -328,7 +417,7 @@ const ApprovalsPage: React.FC = () => {
                       </Box>
                       <Box>
                         <Typography variant="caption" color="text.secondary">Requester</Typography>
-                        <Typography variant="body1">{selectedApproval.requester_type}: {selectedApproval.requester_id}</Typography>
+                        <Typography variant="body1">{selectedApproval.requested_by_type}: {selectedApproval.requested_by_id}</Typography>
                       </Box>
                       <Box>
                         <Typography variant="caption" color="text.secondary">Status</Typography>
@@ -340,16 +429,12 @@ const ApprovalsPage: React.FC = () => {
                         />
                       </Box>
                       <Box>
-                        <Typography variant="caption" color="text.secondary">Required Approvers</Typography>
-                        <Typography variant="body1">{selectedApproval.required_approvers}</Typography>
+                        <Typography variant="caption" color="text.secondary">Priority</Typography>
+                        <Typography variant="body1">{selectedApproval.priority}</Typography>
                       </Box>
                       <Box>
-                        <Typography variant="caption" color="text.secondary">Current Approvers</Typography>
-                        <Typography variant="body1">{selectedApproval.current_approvers}</Typography>
-                      </Box>
-                      <Box>
-                        <Typography variant="caption" color="text.secondary">Expires</Typography>
-                        <Typography variant="body1">{selectedApproval.expires_at ? formatDateTime(selectedApproval.expires_at) : '—'}</Typography>
+                        <Typography variant="caption" color="text.secondary">Deadline</Typography>
+                        <Typography variant="body1">{selectedApproval.deadline ? formatDateTime(selectedApproval.deadline) : '—'}</Typography>
                       </Box>
                       <Box>
                         <Typography variant="caption" color="text.secondary">Created</Typography>
@@ -420,6 +505,15 @@ const ApprovalsPage: React.FC = () => {
           </>
         )}
       </Dialog>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={6000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        message={snackbar.message}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      />
     </Box>
   );
 };
