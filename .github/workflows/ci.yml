@@ -200,8 +200,8 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        working-directory: ./frontend
-        run: npx playwright install --with-deps chromium
+        working-directory: .
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Start backend server
         run: npm run backend:start &
